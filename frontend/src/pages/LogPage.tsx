@@ -16,7 +16,8 @@ import { fieldPhoto, useField } from '../api/field'
 import { markShownInline, SAVED_ON_PHONE } from '../api/outbox'
 import { plots as plotsApi, zoneName, zones as zonesApi, type Zone } from '../api/plots'
 import { useSpeciesList } from '../api/species'
-import { isOpen, TASK_KIND, taskInput, taskPlace, tasks as tasksApi, type Task, type TaskKind } from '../api/tasks'
+import { TASK_KIND, taskInput, taskPlace, tasks as tasksApi, type Task } from '../api/tasks'
+import { closableTasks } from '../domain/closingTasks'
 import { FieldMap } from '../components/FieldMap'
 import { ToastLine } from '../components/TaskRow'
 import { StatusBadge } from '../components/StatusBadge'
@@ -31,14 +32,7 @@ import { Icon } from '../components/Icon'
 
 const MAIN: ActivityType[] = ['watering', 'sowing', 'planting']
 const MORE: ActivityType[] = ['fertilizing', 'other']
-
-/** The kind of open task this work usually finishes: ticked for closing by default. */
-const CLOSES: Partial<Record<ActivityType, TaskKind>> = {
-  watering: 'water',
-  sowing: 'sow',
-  planting: 'plant',
-  fertilizing: 'fertilize',
-}
+const ACTIVITY_TYPES = [...MAIN, ...MORE]
 
 function parseCount(text: string): number | null | 'bad' {
   const t = text.trim()
@@ -72,9 +66,12 @@ export function LogPage() {
   const form = useRef<HTMLFormElement>(null)
   const say = useCallback((text: string, undo?: () => void) => {
     setToast((t) => ({ text, n: (t?.n ?? 0) + 1, undo }))
-    // Save sits at the bottom, the message at the top: bring it into sight (the form is cleared for the next entry)
-    requestAnimationFrame(() => form.current?.querySelector('.flash')?.scrollIntoView?.({ block: 'nearest' }))
   }, [])
+  // Save sits at the bottom, the message at the top: bring it into sight once it is there (the form is cleared for
+  // the next entry); before, an empty message line could be scrolled to before it had any height
+  useEffect(() => {
+    if (toast) form.current?.querySelector('.flash')?.scrollIntoView?.({ block: 'nearest' })
+  }, [toast])
   // how to undo the entry being saved: delete it and reopen the tasks it closed
   const undoPending = useRef<(() => void) | undefined>(undefined)
   // " Tarefa feita: <titles>." for the tasks the entry being saved closes ('' when none)
@@ -82,7 +79,8 @@ export function LogPage() {
   const [params, setParams] = useSearchParams()
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set(params.getAll('zone')))
-  const [type, setType] = useState<ActivityType | null>(null)
+  // ?type= from the map's tools (until they all paint)
+  const [type, setType] = useState<ActivityType | null>(() => ACTIVITY_TYPES.find((t) => t === params.get('type')) ?? null)
   const [showMore, setShowMore] = useState(false)
   // null = today (follows the date if the page stays open past midnight)
   const [pickedDay, setDay] = useState<string | null>(null)
@@ -106,17 +104,9 @@ export function LogPage() {
   const hasSpecies = type === 'sowing' || type === 'planting'
 
   // open tasks on the chosen zones or on their plots, the kind this work finishes first
-  const chosenIds = new Set(chosen.map((z) => z.id))
-  const chosenPlots = new Set(chosen.map((z) => z.plot_id))
-  const closes = type ? CLOSES[type] : undefined
-  const openTasks = type
-    ? (tasks.data ?? [])
-        .filter((t) => isOpen(t) && (t.zone_id ? chosenIds.has(t.zone_id) : t.plot_id !== null && chosenPlots.has(t.plot_id)))
-        .sort((a, b) => Number(b.kind === closes) - Number(a.kind === closes))
-    : []
-  // a plot-wide task is ticked by default only when every zone of its plot was worked
-  const wholePlot = (plotId: string) => allZones.every((z) => z.plot_id !== plotId || chosenIds.has(z.id))
-  const ticked = (t: Task) => taskTicks[t.id] ?? (t.kind === closes && (t.zone_id !== null || (t.plot_id !== null && wholePlot(t.plot_id))))
+  const closable = type ? closableTasks(tasks.data ?? [], allZones, new Set(chosen.map((z) => z.id)), type) : null
+  const openTasks = closable?.list ?? []
+  const ticked = (t: Task) => taskTicks[t.id] ?? closable?.tickedByDefault(t) ?? false
   const closing = openTasks.filter(ticked).length
 
   // (a zone deleted meanwhile simply isn't in `chosen`, which is built from the live list)
@@ -150,7 +140,7 @@ export function LogPage() {
     setSpecies({})
     setNotes('')
     setTaskTicks({})
-    if (params.has('zone')) setParams({}, { replace: true })
+    if (params.has('zone') || params.has('type')) setParams({}, { replace: true })
   }
 
   const chooseType = (t: ActivityType) => {

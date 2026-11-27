@@ -394,7 +394,7 @@ Acceptance:
 - The anti-AI checklist passes on the map; its allow-list entries go.
 
 ### P4a · Log by painting: the water tool
-Status: todo
+Status: done (2026-11-27)
 Touches: frontend (map page, a paint-state module, log save path)
 Area: redesign, log, map
 Acceptance:
@@ -437,6 +437,15 @@ Acceptance:
 - The Log tab goes; `/log` (with or without `?zone=`) redirects to the map with the water tool open and those zones
   painted; nothing links to the old page; its code and tests go once every feature lives in the tools.
 - The e2e walkthrough logs a watering and a planting by painting, one of them offline, and still syncs.
+
+### P4d · Map resizes cleanly after painting
+Status: todo
+Touches: frontend (map page)
+Area: map, log
+Acceptance:
+- After saving or leaving a paint session, the map calls `invalidateSize` and refits, so the photo is not left low with an empty band above it (seen in `paint-water-saved.png`).
+- The undo of a log entry reopens its tasks on their current version (no 409 when the close reached the server first).
+- The e2e waits for the map to settle before the screenshot.
 
 ### P5 · Zone page
 Status: todo

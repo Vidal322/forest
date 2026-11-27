@@ -115,28 +115,34 @@ describe('MapPage', () => {
     expect(screen.queryByRole('heading', { name: 'Clareira' })).not.toBeInTheDocument()
   })
 
-  it('says which zones need water, in a banner that opens the log with them', async () => {
+  it('says which zones need water, in a banner that opens the water tool with them', async () => {
     const other = { ...testZone, id: '20000000-0000-4000-8000-0000000000b2', code: 'Z2', label: 'Faixa oeste' }
     const fine = { ...testZone, id: '20000000-0000-4000-8000-0000000000b3', code: 'Z3', label: 'Regada', last_watered_on: fieldToday() }
     mapApi({ 'GET /api/zones': () => ({ status: 200, body: [testZone, other, fine] }) })
     renderApp('/')
-    const banner = await screen.findByRole('link', { name: /zonas por regar/ })
-    expect(banner).toHaveTextContent('2 zonas por regar: Clareira e Faixa oeste. Toca para registar a rega.')
-    expect(banner).toHaveAttribute('href', `/log?zone=${testZone.id}&zone=${other.id}`)
+    const banner = await screen.findByRole('button', { name: /zonas por regar:/ })
+    expect(banner).toHaveTextContent('2 zonas por regar: Clareira e Faixa oeste. Toca para regar.')
+    // it opens the water tool with those zones painted
+    await userEvent.click(banner)
+    expect(await screen.findByText('A regar 2 zonas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Regar' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Z1 Clareira, por regar' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Z2 Faixa oeste, por regar' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Z3 Regada, regada' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('lists three names in the banner, then how many more', async () => {
     const zones = ['A', 'B', 'C', 'D', 'E'].map((l, i) => ({ ...testZone, id: `20000000-0000-4000-8000-00000000000${i}`, code: `Z${i + 1}`, label: l }))
     mapApi({ 'GET /api/zones': () => ({ status: 200, body: zones }) })
     renderApp('/')
-    expect(await screen.findByRole('link', { name: /zonas por regar/ })).toHaveTextContent('5 zonas por regar: A, B, C e mais 2.')
+    expect(await screen.findByRole('button', { name: /zonas por regar:/ })).toHaveTextContent('5 zonas por regar: A, B, C e mais 2.')
   })
 
   it('has no banner when no zone needs water', async () => {
     mapApi({ 'GET /api/zones': () => ({ status: 200, body: [{ ...testZone, kind: 'path' }] }) })
     renderApp('/')
     await screen.findByRole('button', { name: /^Z1 / })
-    expect(screen.queryByRole('link', { name: /por regar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /zonas? por regar:/ })).not.toBeInTheDocument()
   })
 
   it('switches between plots: the map fits the plot, the banner covers it, a link opens its page', async () => {
@@ -158,12 +164,12 @@ describe('MapPage', () => {
     const picker = await screen.findByRole('combobox', { name: 'Parcela no mapa' })
     expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Plot 1', 'Plot 2', 'Todas as parcelas'])
     expect(picker).toHaveValue('all')
-    expect(await screen.findByRole('link', { name: /zonas por regar/ })).toHaveTextContent('2 zonas por regar')
+    expect(await screen.findByRole('button', { name: /zonas por regar:/ })).toHaveTextContent('2 zonas por regar')
     expect(screen.queryByRole('link', { name: /^Abrir / })).not.toBeInTheDocument()
 
     fit.mockClear()
     await userEvent.selectOptions(picker, 'Plot 2')
-    expect(screen.getByRole('link', { name: /zona por regar/ })).toHaveTextContent('1 zona por regar: Encosta.')
+    expect(screen.getByRole('button', { name: /zona por regar:/ })).toHaveTextContent('1 zona por regar: Encosta.')
     expect(screen.getByRole('link', { name: 'Abrir Plot 2' })).toHaveAttribute('href', `/plots/${plot2.id}`)
     await waitFor(() => expect(fit).toHaveBeenCalled())
     const bounds = fit.mock.calls.at(-1)![0] as LatLngBounds
@@ -201,11 +207,11 @@ describe('MapPage', () => {
     const view = latLngBounds(map.unproject(p.subtract(half), zoom), map.unproject(p.add(half), zoom))
     expect((map.options.maxBounds as LatLngBounds).contains(view)).toBe(true)
     // the banner is hidden under the sheet; closing the sheet puts the limits back, and the banner with it
-    expect(screen.queryByRole('link', { name: /por regar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /zonas? por regar:/ })).not.toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('heading', { name: 'Canto' })).not.toBeInTheDocument()
     expect((map.options.maxBounds as LatLngBounds).contains(view)).toBe(false)
-    expect(screen.getByRole('link', { name: /1 zona por regar/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /1 zona por regar:/ })).toBeInTheDocument()
   })
 
   it('has a legend for the blobs, the hatching and the painted fills', async () => {
@@ -235,13 +241,13 @@ describe('MapPage', () => {
       'GET /api/zones\\?as_of=.*': () => ({ status: 200, body: [{ ...testZone, last_sown_on: day, needs_water: false }] }),
     })
     renderApp('/')
-    await screen.findByRole('link', { name: /1 zona por regar/ })
+    await screen.findByRole('button', { name: /1 zona por regar:/ })
     await userEvent.click(screen.getByRole('button', { name: 'Camadas' }))
     fireEvent.change(screen.getByLabelText('Dia'), { target: { value: day } })
     expect(await screen.findByText(`A ver ${formatLongDay(day)}`)).toBeInTheDocument()
     expect(screen.getByText(/há 3 dias/)).toBeInTheDocument()
     // the dry-zones banner is about today: not shown while looking back
-    expect(screen.queryByRole('link', { name: /por regar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /zonas? por regar:/ })).not.toBeInTheDocument()
     await waitFor(() => expect(calls.some((c) => c.path === `/api/zones?as_of=${day}`)).toBe(true))
     await waitFor(() => expect(screen.queryByText(/a carregar/)).not.toBeInTheDocument())
 
@@ -255,15 +261,15 @@ describe('MapPage', () => {
     expect(sheet).not.toHaveTextContent('Por regar')
     // its actions act on today, and say so
     expect(sheet).toHaveTextContent('O que registares ou editares fica com o dia de hoje.')
-    expect(within(sheet).getByRole('link', { name: 'Registar hoje' })).toHaveAttribute('href', `/log?zone=${testZone.id}`)
+    expect(within(sheet).getByRole('button', { name: 'Registar hoje' })).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Editar a zona hoje' })).toBeInTheDocument()
-    expect(within(sheet).queryByRole('link', { name: 'Registar' })).not.toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: 'Registar' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Voltar a hoje' }))
     expect(screen.queryByText(/A ver /)).not.toBeInTheDocument()
     expect(sheet).toHaveTextContent('Por regar')
     expect(sheet).not.toHaveTextContent('fica com o dia de hoje')
-    expect(within(sheet).getByRole('link', { name: 'Registar' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Registar' })).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Editar a zona' })).toBeInTheDocument()
   })
 
@@ -326,7 +332,7 @@ describe('task pins', () => {
     expect(sheet).toHaveTextContent('Tarefas desta zona (Plot 1)')
     expect(sheet).not.toHaveTextContent('Já feito')
     // not over the sheet
-    expect(screen.queryByRole('link', { name: /por regar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /zonas? por regar:/ })).not.toBeInTheDocument()
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Feita: Regar' }))
     expect(within(sheet).getByText(/Tarefa feita: Regar\./)).toBeInTheDocument()
@@ -372,7 +378,7 @@ describe('task pins', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tarefa: Regar' }))
     expect(await screen.findByText('Tarefas desta zona (Plot 1)')).toBeInTheDocument()
     await userEvent.click(container.querySelector('path.map-zone')!)
-    expect(await within(screen.getByRole('main')).findByRole('link', { name: /^Registar$/ })).toBeInTheDocument()
+    expect(await within(screen.getByRole('main')).findByRole('button', { name: /^Registar$/ })).toBeInTheDocument()
     expect(screen.queryByText('Tarefas desta zona (Plot 1)')).not.toBeInTheDocument()
   })
 })

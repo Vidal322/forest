@@ -363,7 +363,7 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .map-toast-region { pointer-events: none; text-align: center; }
 .map-toast { display: inline-block; background: var(--ink); color: #fff; padding: 0.6rem 1rem; border-radius: var(--r-button); text-align: center; font-weight: 700; border: 2px solid #fff; }
 .map-corner.is-selected i { background: #ff5b4a; border-color: #fff; width: 20px; height: 20px; margin: -10px 0 0 -10px; }
-.map-overlay--toast { bottom: 76px; left: 50%; transform: translateX(-50%); width: min(92%, 420px); text-align: center; pointer-events: none; }
+.map-overlay--toast { bottom: calc(var(--dock-h, 132px) + 12px); left: 50%; transform: translateX(-50%); width: min(92%, 420px); text-align: center; pointer-events: none; }
 
 /* ---------- quick log ---------- */
 .log__map { height: min(40vh, 420px); height: min(40dvh, 420px); }
@@ -599,7 +599,7 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
 .dry-banner__names .place { font-size: 1.07em; }
 .dry-banner__hint { color: var(--ink-2); }
 .map-overlay--bottom-right {
-  right: max(12px, env(safe-area-inset-right)); bottom: 76px;
+  right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--dock-h, 132px) + 76px);
   display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.5rem;
 }
 
@@ -638,3 +638,87 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
 }
 .sheet .row > .sheet__blob .zone-code { font-size: 1.1rem; color: #1f1a12; }
 .sheet__head h2.place { font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* ---------- logging by painting: the tools under the map, the banner on top, the water sheet ---------- */
+/* the map's own buttons sit above the tools (--dock-h is the tools' measured height) */
+.fieldmap-page .map-overlay--bottom-left { bottom: calc(var(--dock-h, 132px) + 10px); }
+.fieldmap-page .fab { bottom: calc(var(--dock-h, 132px) + 12px); }
+.fieldmap-page.is-painting .leaflet-top.leaflet-right .leaflet-control { margin-top: 112px; }
+/* while painting, the map ends where the sheet starts (under its rounded top): every zone in sight can be tapped */
+@media (max-width: 899px) {
+  .fieldmap-page.is-painting > .fieldmap { margin-bottom: calc(var(--dock-h, 0px) - 24px); }
+}
+.paint-dock {
+  position: absolute; z-index: 1000; left: 0; right: 0; bottom: 0; max-height: 60%; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px;
+  background: var(--sheet); border-radius: var(--r-sheet) var(--r-sheet) 0 0; border-top: 1px solid var(--divider);
+  padding: 14px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
+}
+@media (min-width: 900px) {
+  .paint-dock { left: 12px; right: auto; bottom: 12px; width: 400px; border-radius: var(--r-sheet); border: 1px solid var(--divider); }
+  .fieldmap-page .fab { bottom: 12px; }
+  .fieldmap-page .map-overlay--bottom-right { bottom: 76px; }
+}
+.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.tool {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 15px; font-weight: 500; color: var(--ink); border-radius: var(--r-control);
+}
+.tool__disc {
+  width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--tool-tint); color: var(--tool-ink);
+}
+.tool--watering { --tool-tint: var(--tint-water); --tool-ink: var(--water); }
+.tool--planting { --tool-tint: var(--tint-plant); --tool-ink: var(--pine); }
+.tool--sowing { --tool-tint: var(--tint-sow); --tool-ink: var(--ochre); }
+.tool--other { --tool-tint: var(--tint-other); --tool-ink: var(--ink-tint); }
+.tools--painting .tool { gap: 6px; font-size: 14px; color: var(--ink-tint); }
+.tools--painting .tool__disc { width: 56px; height: 56px; }
+.tool[aria-pressed='true'] { color: var(--ink); font-weight: 700; }
+.tool[aria-pressed='true'] .tool__disc { background: var(--tool-ink); color: #fff; outline: 3px solid var(--tool-ink); outline-offset: 3px; }
+
+.map-top > .paint-banner { align-self: stretch; max-width: 520px; }
+.paint-banner {
+  display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 6px;
+  background: var(--sheet); border: 2px solid var(--water); border-radius: var(--r-button);
+}
+.paint-banner--none { border-color: var(--border); }
+.paint-banner__close {
+  width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; background: none; color: var(--ink); border-radius: var(--r-control); cursor: pointer;
+}
+.paint-banner__text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 16px; line-height: 1.25; }
+.paint-banner__hint { color: var(--ink-2); font-size: 14px; }
+.paint-banner__last { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; font-weight: 500; }
+
+.paint-dock__hint { margin: 0; padding-top: 10px; border-top: 1px solid var(--divider); color: var(--ink-2); }
+.paint-list__toggle { align-self: flex-start; }
+.paint-list { max-height: 34vh; overflow-y: auto; border: 1px solid var(--divider); border-radius: var(--r-control); padding: 0 0.6rem; }
+.paint-list__plot { border: 0; padding: 0; margin: 0.4rem 0; min-width: 0; }
+.paint-list__plot legend { padding: 0; font-weight: 700; color: var(--ink-2); }
+.water-form { display: flex; flex-direction: column; gap: 6px; }
+.water-form__day { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--divider); font-size: 15px; }
+.water-form__pick { display: flex; align-items: center; gap: 0.75rem; }
+.water-form__pick label { margin: 0; }
+.water-form__pick input { min-height: 44px; width: auto; flex: 1; }
+.water-form__more { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.water-form__litres { border: 0; padding: 0; margin: 0; min-width: 0; }
+.water-form__litres legend { padding: 0; font-size: 0.9rem; font-weight: 700; }
+.water-form__amount { display: inline-flex; align-items: center; gap: 0.4rem; }
+.water-form__amount input { width: 6rem; min-height: 44px; }
+.water-form__note label { font-size: 0.9rem; font-weight: 700; }
+.water-form__note textarea { width: 100%; }
+.water-form__task { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; font-size: 15px; font-weight: 400; line-height: 1.3; color: var(--ink-tint); }
+.water-form__task input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--pine); }
+.water-form__task b { color: var(--ink); font-weight: 500; }
+.water-form .form__error { margin: 0; }
+/* the zone painted with water: its code in deep blue */
+/* (not on the orange blob of a dry zone: too little contrast there) */
+.zone-blob.is-painted--watering:not(.zone-blob--needs-water) i { color: #174d92; }
+.map-toast { pointer-events: auto; }
+/* the confirmation (with its Anular) goes over the map's buttons for its few seconds */
+.map-overlay--toast { z-index: 1002; }
+.map-toast__undo {
+  min-height: 44px; padding: 0 0.4rem; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 700; color: #fff; text-decoration: underline; text-underline-offset: 3px;
+}

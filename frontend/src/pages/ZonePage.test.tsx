@@ -91,6 +91,13 @@ describe('ZonePage', () => {
     expect(api.calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ zone_id: testZone.id, plot_id: null, title: 'Regar' })
   })
 
+  it('opens the map’s water tool with this zone painted, or the tools with it', async () => {
+    zoneApi()
+    renderApp(`/zones/${testZone.id}`)
+    expect(await screen.findByRole('link', { name: 'Regar' })).toHaveAttribute('href', `/?tool=watering&paint=${testZone.id}`)
+    expect(screen.getByRole('link', { name: 'Outra coisa' })).toHaveAttribute('href', `/?paint=${testZone.id}`)
+  })
+
   it('says so when the zone is gone', async () => {
     zoneApi()
     renderApp('/zones/20000000-0000-4000-8000-000000000999')

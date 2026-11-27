@@ -45,9 +45,8 @@ test('the map shows each zone’s code in a paint blob, dry zones hatched, a plo
   await expect(picker).toHaveValue('all')
   await picker.selectOption({ label: plotName })
   // the banner covers the chosen plot only
-  const banner = page.getByRole('link', { name: /por regar/ })
-  await expect(banner).toHaveText('1 zona por regar: Faixa oeste. Toca para registar a rega.')
-  await expect(banner).toHaveAttribute('href', `/log?zone=${dry}`)
+  const banner = page.getByRole('button', { name: /zonas? por regar:/ })
+  await expect(banner).toHaveText('1 zona por regar: Faixa oeste. Toca para regar.')
   await expect(page.getByRole('link', { name: `Abrir ${plotName}` })).toHaveAttribute('href', `/plots/${plotId}`)
 
   await page.waitForTimeout(500) // the fit's animation
@@ -105,9 +104,10 @@ test('the map shows each zone’s code in a paint blob, dry zones hatched, a plo
   expect(after.b.width).toBeGreaterThanOrEqual(44)
   await shot(page, 'map-paint-zoomed-out')
 
-  // the banner opens the log with the dry zones
+  // the banner opens the water tool with the dry zones painted
   await banner.click()
-  await expect(page).toHaveURL(new RegExp(`/log\\?zone=${dry}$`))
+  await expect(page.getByText('A regar 1 zona')).toBeVisible()
+  await expect(blobs.dry).toHaveAttribute('aria-pressed', 'true')
   // and the plot stays chosen next time
   await page.goto('/')
   await expect(page.getByRole('combobox', { name: 'Parcela no mapa' })).toHaveValue(plotId)

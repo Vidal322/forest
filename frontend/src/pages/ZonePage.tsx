@@ -19,6 +19,7 @@ import { STATUS_COLOR } from '../map/colors'
 import { TaskRow, ToastLine } from '../components/TaskRow'
 import { useTaskToggle, type Toast } from '../hooks/useTaskToggle'
 import { Icon } from '../components/Icon'
+import { paintLink } from '../map/paint'
 
 type Editing = { kind: 'activity'; activity: Activity } | { kind: 'task'; task?: Task } | null
 
@@ -126,8 +127,12 @@ export function ZonePage() {
       )}
       {zone.notes && <p className="muted">{zone.notes}</p>}
       <div className="row">
-        <Link className="btn btn-primary" to={`/log?zone=${zone.id}`}>
-          <Icon name="add" /> Registar
+        {/* the map's tools with this zone painted: water, or any other tool */}
+        <Link className="btn btn-primary" to={paintLink('watering', [zone.id])}>
+          <Icon name="water" /> Regar
+        </Link>
+        <Link className="btn" to={paintLink(null, [zone.id])}>
+          Outra coisa
         </Link>
         <Link className="btn" to={`/?edit=${zone.id}`}>
           <Icon name="edit" /> Editar o contorno

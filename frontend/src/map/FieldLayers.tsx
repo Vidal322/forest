@@ -3,7 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Marker, Polygon, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import { formatHa, zoneCode, zoneName, type Plot, type Polygon as Geom, type Zone } from '../api/plots'
 import { STATUS_LABEL, zoneStatus, type ZoneStatus } from '../domain/zoneStatus'
-import { DRY_COLOR, OUTLINE_COLOR, PLOT_COLOR, STATUS_COLOR } from './colors'
+import { DRY_COLOR, OUTLINE_COLOR, PAINT_FILL, PLOT_COLOR, STATUS_COLOR } from './colors'
+import type { PaintTool } from './paint'
 import { zoneMarks } from './marks'
 import { outerRingLatLngs, toFramePoint, toLatLng, type FramePoint } from './frame'
 import { openRing, pointInRing, ringArea } from './geometry'
@@ -39,8 +40,12 @@ function onLabelText(label: HTMLElement, x: number, y: number): boolean {
  * White outlines on the photo (dashed when the zone overlaps a bigger one); a dry zone is outlined and hatched in
  * marking orange, so "por regar" never rests on the blob's colour alone. The fill is see-through but still takes taps.
  */
-function zoneStyle(status: ZoneStatus, selected: boolean, dashed: boolean, hatch: string): PathOptions {
+function zoneStyle(status: ZoneStatus, selected: boolean, dashed: boolean, hatch: string, paint?: string): PathOptions {
   const dry = status === 'needs-water'
+  // painted while logging: the tool's colour over the photo, a thick white outline
+  if (paint) {
+    return { color: OUTLINE_COLOR, weight: 3.5, opacity: 1, fillColor: paint, fillOpacity: paint === OUTLINE_COLOR ? 0.4 : 0.58, dashArray: dashed ? '5 4' : undefined, lineJoin: 'round' }
+  }
   return {
     color: selected || !dry ? OUTLINE_COLOR : DRY_COLOR,
     weight: selected ? 4.5 : dry ? 3.5 : 2,
@@ -63,6 +68,8 @@ export function FieldLayers({
   selectedId,
   centreSelected = false,
   selectedIds,
+  painted,
+  paintTool = null,
   onSelectZone,
   onSelectPlot,
   onBackgroundClick,
@@ -79,6 +86,13 @@ export function FieldLayers({
   centreSelected?: boolean
   /** several selected zones (quick log); drawn like the selected one */
   selectedIds?: ReadonlySet<string>
+  /**
+   * Zones painted with a tool while logging on the map. Unlike `selectedIds` they stay in their place in the stack, so
+   * a small zone inside a painted big one still wins a tap there. Set (even empty) while painting.
+   */
+  painted?: ReadonlySet<string>
+  /** the tool they are painted with (its colour); null: none picked yet */
+  paintTool?: PaintTool | null
   onSelectZone?: (z: Zone) => void
   /** A tap on a plot's name (on the map, to open the plot's page). */
   onSelectPlot?: (p: Plot) => void
@@ -102,6 +116,7 @@ export function FieldLayers({
   )
 
   const marks = useMemo(() => zoneMarks(zones), [zones])
+  const paintColor = paintTool && paintTool !== 'other' ? PAINT_FILL[paintTool] : OUTLINE_COLOR
   // the hatching's pattern, unique per map (the log page and the map page each have one)
   const hatch = `dry-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
@@ -149,6 +164,30 @@ export function FieldLayers({
     // only when the selection changes, not on every edit of the zone
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id, map])
+
+  // While painting, the zone painted last stays in sight: the sheet under the map grows (and the map shrinks) as the
+  // first zone is painted, and a zone near the bottom would end up out of view.
+  const lastPainted = painted ? [...painted].pop() : undefined
+  useEffect(() => {
+    const z = lastPainted && zones.find((x) => x.id === lastPainted)
+    if (!z) return
+    const c = corners(z.geom)
+    const centre = toLatLng([c.reduce((s, p) => s + p[0], 0) / c.length, c.reduce((s, p) => s + p[1], 0) / c.length])
+    const show = () => {
+      const size = map.getSize()
+      if (size.x > 0 && size.y > 0) map.panInside(centre, { padding: [48, 48], animate: !prefersReducedMotion() })
+    }
+    show()
+    // the map's new size comes a moment later
+    map.on('resize', show)
+    const stop = setTimeout(() => map.off('resize', show), 1000)
+    return () => {
+      clearTimeout(stop)
+      map.off('resize', show)
+    }
+    // only when another zone is painted, not on every refresh of the zones
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastPainted, map])
 
   // The plot's name has thumb room padded around it, over whatever zone lies under the name.
   // A tap in that room (not on the text) goes to the zone drawn there, if any: zones are what
@@ -217,7 +256,7 @@ export function FieldLayers({
             // the id lets a test find one zone's outline among the others
             className={`map-zone map-zone--${z.id}`}
             positions={ringLatLngs(z.geom)}
-            pathOptions={zoneStyle(status, isSelected, marks.get(z.id)?.dashed ?? false, hatch)}
+            pathOptions={zoneStyle(status, isSelected, marks.get(z.id)?.dashed ?? false, hatch, painted?.has(z.id) ? paintColor : undefined)}
             interactive={interactive}
             eventHandlers={
               onSelectZone
@@ -244,6 +283,8 @@ export function FieldLayers({
             status={zoneStatus(z, today)}
             named={Boolean(z.label) && widthOf(z.geom) * scale >= LABEL_MIN_PX}
             selected={z.id === selectedId || Boolean(selectedIds?.has(z.id))}
+            painted={painted ? painted.has(z.id) : undefined}
+            paintTool={paintTool}
             interactive={interactive}
             onSelect={onSelectZone}
           />
@@ -277,6 +318,8 @@ function ZoneBlob({
   status,
   named,
   selected,
+  painted,
+  paintTool,
   interactive,
   onSelect,
 }: {
@@ -285,6 +328,9 @@ function ZoneBlob({
   status: ZoneStatus
   named: boolean
   selected: boolean
+  /** while painting: whether this zone is painted (undefined when not painting) */
+  painted: boolean | undefined
+  paintTool: PaintTool | null
   interactive: boolean
   onSelect?: (z: Zone) => void
 }) {
@@ -293,22 +339,28 @@ function ZoneBlob({
   const icon = useMemo(
     () =>
       divIcon({
-        className: `zone-blob zone-blob--${status}${zone.code ? '' : ' zone-blob--new'}${selected ? ' is-selected' : ''}`,
+        className: `zone-blob zone-blob--${status}${zone.code ? '' : ' zone-blob--new'}${selected ? ' is-selected' : ''}${
+          painted ? ` is-painted is-painted--${paintTool ?? 'none'}` : ''
+        }`,
         html:
           `<i style="--paint:${STATUS_COLOR[status]}" aria-hidden="true">${escape(code)}</i> ` +
           (named ? `<span class="zone-blob__name" aria-hidden="true">${escape(name)}</span>` : ''),
         iconSize: [44, 44],
         iconAnchor: [22, 22],
       }),
-    [status, selected, code, name, named, zone.code],
+    [status, selected, code, name, named, zone.code, painted, paintTool],
   )
   // what screen readers hear, whether the name shows or not: "Z1 Clareira, por regar". Leaflet keeps a divIcon's
   // element across icon changes and sets nothing on it: kept current here.
   const label = `${code} ${name}, ${STATUS_LABEL[status].toLowerCase()}`
   const marker = useRef<LeafletMarker>(null)
   useEffect(() => {
-    marker.current?.getElement()?.setAttribute('aria-label', label)
-  }, [label, icon])
+    const el = marker.current?.getElement()
+    el?.setAttribute('aria-label', label)
+    // while painting, a blob is a toggle: painted or not
+    if (painted === undefined) el?.removeAttribute('aria-pressed')
+    else el?.setAttribute('aria-pressed', String(painted))
+  }, [label, icon, painted])
   return (
     <Marker
       ref={marker}

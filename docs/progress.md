@@ -453,3 +453,9 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
 - Review: no blocking findings. Minor, left as is: the banner covers part of the top of the map and long plot names are cut in the switcher. The attention pill is gone, so zones that only need sowing are flagged only in the Zonas list and by task pins.
 - Browser check: e2e 17/17 with `--no-deps` incl. the new map-paint spec; screenshots read at Pixel 7 size. `walkthrough.e2e.ts` still flakes at "Rega guardada" (also on master).
 - Follow-ups: owner to decide whether to bring back the attention pill; fix the walkthrough flake in its own item.
+
+## 2026-11-27 · P4a Log by painting: the water tool — merged (squash of branch auto/P4a)
+- Change: the map has a tool row (Regar, Plantar, Semear, Outro). Regar paints zones by tap or "Escolher da lista", with banner "A regar N zonas" (✕, "Tirar a última"), a sheet with day, litres, note and open tasks, and "Guardar rega" through the outbox. The map then shows "Rega guardada" with "Anular". The dry-zones banner and the zone sheet and page open the tool. The other three tools open the old log page. The task-closing rule moved to `closingTasks.ts`; the old log page also got a scroll fix.
+- Review: no blocking findings. Minor: after saving, the map can be left with an empty band above the photo while it resizes (new item P4d); the confirmation covers the map buttons for 8 s (left as is); undo reopens tasks on their old version, which could 409 (in P4d).
+- Browser check: e2e 19/19 incl. the new paint-water spec; screenshots read at Pixel 7 size.
+- Follow-ups: P4d added. The separate-agent review CLAUDE.md asks for was done by the loop's reviewer.

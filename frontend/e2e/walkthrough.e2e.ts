@@ -84,18 +84,22 @@ test('the main flows on a phone: field, plot, zone, watering, an offline sowing,
   await shot(page, 'walkthrough-08-zone-sheet')
 
   // ── 3. Quick log a watering ───────────────────────────────────────────────────────────────────
-  await sheet.getByRole('link', { name: 'Registar', exact: true }).click()
-  await expect(page.getByText('Escolhida: Canteiro')).toBeVisible()
-  await page.getByRole('button', { name: 'Rega', exact: true }).click()
-  await page.getByLabel(/Quantidade \(litros\)/).fill('40')
+  // the sheet's Registar paints the zone; the water tool keeps it
+  await sheet.getByRole('button', { name: 'Registar', exact: true }).click()
+  await expect(page.getByText('1 zona escolhida')).toBeVisible()
+  await page.getByRole('group', { name: 'Registar o que fizeste' }).getByRole('button', { name: 'Regar' }).click()
+  await expect(page.getByText('A regar 1 zona')).toBeVisible()
+  await page.getByRole('button', { name: 'Acrescentar litros' }).click()
+  await page.getByLabel(/Canteiro, litros/).fill('40')
   await shot(page, 'walkthrough-09-log-watering')
-  await page.getByRole('button', { name: 'Guardar rega em Canteiro' }).click()
-  await expect(page.getByText('Rega guardada em Canteiro, hoje.')).toBeInViewport()
-  await expect(page.getByText('Nenhuma zona escolhida')).toBeVisible() // the form is ready for the next entry
+  await page.getByRole('button', { name: 'Guardar rega' }).click()
+  await expect(page.getByText(/^Rega guardada em Canteiro\./)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Desenhar' })).toBeVisible() // back to the map, no tool
   await shot(page, 'walkthrough-10-logged')
 
   // ── 4. Offline: log a sowing, it waits on the phone ───────────────────────────────────────────
   await context.setOffline(true)
+  await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Registar' }).click()
   await page.getByRole('button', { name: 'Escolher numa lista' }).click()
   await page.getByRole('checkbox', { name: /Canteiro/ }).check()
   await page.getByRole('button', { name: 'Sementeira', exact: true }).click()

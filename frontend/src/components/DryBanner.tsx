@@ -1,4 +1,3 @@
-import { Link } from 'react-router'
 import { zoneName, type Zone } from '../api/plots'
 import { Icon } from './Icon'
 
@@ -6,17 +5,16 @@ import { Icon } from './Icon'
 const NAMES_SHOWN = 3
 
 /**
- * On top of the map: "2 zonas por regar: Faixa oeste, Clareira". Opens the log with those zones chosen.
+ * On top of the map: "2 zonas por regar: Faixa oeste, Clareira". Opens the water tool with those zones painted.
  * Nothing when no zone is dry.
  */
-export function DryBanner({ zones }: { zones: Zone[] }) {
+export function DryBanner({ zones, onWater }: { zones: Zone[]; onWater: (zones: Zone[]) => void }) {
   if (zones.length === 0) return null
   const n = zones.length
   const shown = zones.slice(0, NAMES_SHOWN)
   const rest = n - shown.length
-  const to = `/log?${zones.map((z) => `zone=${encodeURIComponent(z.id)}`).join('&')}`
   return (
-    <Link className="dry-banner" to={to}>
+    <button type="button" className="dry-banner" onClick={() => onWater(zones)}>
       <Icon className="dry-banner__icon" name="dry" size={22} />
       <span>
         <b>{n === 1 ? '1 zona por regar' : `${n} zonas por regar`}:</b>{' '}
@@ -29,8 +27,8 @@ export function DryBanner({ zones }: { zones: Zone[] }) {
           ))}
           {rest > 0 && ` e mais ${rest}`}.
         </span>{' '}
-        <span className="dry-banner__hint">Toca para registar a rega.</span>
+        <span className="dry-banner__hint">Toca para regar.</span>
       </span>
-    </Link>
+    </button>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { friendlyError } from '../api/errors'
 import { fieldPhoto, useField } from '../api/field'
@@ -28,6 +28,10 @@ import { Icon } from '../components/Icon'
 import { DryBanner } from '../components/DryBanner'
 import { PlotSwitcher } from '../components/PlotSwitcher'
 import { parsePlotChoice, type PlotChoice } from '../map/plotChoice'
+import { chooseTool, keepZones, paintFromParams, startPaint, takeLast, toggleZone, type Paint, type PaintTool } from '../map/paint'
+import { PaintBanner, PaintTools, PaintZoneList } from '../components/PaintTools'
+import { WaterForm } from '../components/WaterForm'
+import { useLogEntry } from '../hooks/useLogEntry'
 
 /** The legend, in a sheet over the bottom of the map like a zone's: room to read it, the map still in sight. */
 function LegendSheet({ onClose }: { onClose: () => void }) {
@@ -80,7 +84,18 @@ export function MapPage() {
   const returnFocus = useRef<HTMLElement | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [toast, setToast] = useState<{ text: string; n: number } | null>(null)
+  const [toast, setToast] = useState<{ text: string; n: number; undo?: () => void } | null>(null)
+  // logging by painting (null: the map as usual); `paintRun` gives each painting a fresh form
+  const [paint, setPaint] = useState<Paint | null>(null)
+  const [paintRun, setPaintRun] = useState(0)
+  // the tools' height, so the map's buttons sit above them
+  const [dockHeight, setDockHeight] = useState<number | null>(null)
+  const dockRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setDockHeight(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const photo = field.data ? fieldPhoto(field.data) : null
   const today = useFieldToday()
   // "show state as of": a past day whose colours the map shows (null = today)
@@ -122,12 +137,69 @@ export function MapPage() {
     if (editId && handledEdit === editId) setParams({}, { replace: true })
   }, [editId, handledEdit, setParams])
 
-  // short confirmations ("Parcela 1 acrescentada.") fade after a few seconds
+  // short confirmations ("Parcela 1 acrescentada.") fade after a few seconds; one with "Anular" stays a little longer
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 4000)
+    const t = setTimeout(() => setToast(null), toast.undo ? 8000 : 4000)
     return () => clearTimeout(t)
   }, [toast])
+  const say = useCallback((text: string, undo?: () => void) => setToast((t) => ({ text, n: (t?.n ?? 0) + 1, undo })), [])
+
+  // ?tool=watering&paint=<id>… (the zone page, links) opens the map painting those zones
+  const paintParams = params.has('tool') || params.has('paint') ? params.toString() : null
+  const [handledPaint, setHandledPaint] = useState<string | null>(null)
+  if (paintParams && paintParams !== handledPaint) {
+    setHandledPaint(paintParams)
+    const p = paintFromParams(params)
+    if (p) {
+      setPaint(p)
+      setPaintRun((n) => n + 1)
+      setSelectedId(null)
+    }
+  }
+  useEffect(() => {
+    if (paintParams && handledPaint === paintParams) setParams({}, { replace: true })
+  }, [paintParams, handledPaint, setParams])
+  // a painted zone deleted meanwhile is dropped
+  if (paint && zones.data) {
+    const live = new Set(zones.data.map((z) => z.id))
+    const kept = keepZones(paint, (id) => live.has(id))
+    if (kept !== paint) setPaint(kept)
+  }
+
+  const saved = useCallback(
+    (r: { text: string; undo: () => void }) => {
+      // back to the map with no tool
+      setPaint(null)
+      say(r.text, r.undo)
+    },
+    [say],
+  )
+  const logEntry = useLogEntry(saved)
+
+  const startPainting = (p: Paint) => {
+    setAsOf(null) // what is logged is about today
+    setMenuOpen(false)
+    setPanel(null)
+    dropZone()
+    setTaskAt(null)
+    if (!logEntry.busy) logEntry.clear()
+    setPaint(p)
+    setPaintRun((n) => n + 1)
+  }
+  const pickTool = (tool: PaintTool) => {
+    if (tool !== 'watering') {
+      // until they paint too, the other tools open the log page with the zones painted so far
+      const q = new URLSearchParams()
+      if (tool !== 'other') q.set('type', tool)
+      for (const id of paint?.zones ?? []) q.append('zone', id)
+      const query = q.toString()
+      navigate(query ? `/log?${query}` : '/log')
+      return
+    }
+    if (paint) setPaint(chooseTool(paint, tool))
+    else startPainting(chooseTool(null, tool))
+  }
 
   const startDraft = (d: Draft) => {
     setAsOf(null) // drawing is about the field now
@@ -153,6 +225,7 @@ export function MapPage() {
     setSelectedId(z.id)
   }, [])
   const tapZone = useCallback((z: { id: string }) => select(z), [select])
+  const paintZone = useCallback((z: { id: string }) => setPaint((p) => (p ? toggleZone(p, z.id) : p)), [])
   const dropZone = useCallback(() => {
     setSelectedId(null)
     // a closed sheet must not come back on reload or Back
@@ -203,8 +276,12 @@ export function MapPage() {
       .filter((z) => (!chosenPlot || z.plot_id === chosenPlot.id) && zoneStatus(z, today) === 'needs-water')
       .sort(byNeed(today))
     const fitShapes = chosenPlot ? [chosenPlot.geom] : (plots.data ?? []).map((p) => p.geom)
-    // while drawing, every outline is shown (to see what the new one may overlap) and no pins (taps place corners)
-    const show: MapLayers = draft ? { plots: true, zones: true, tasks: false } : layers
+    // while drawing, every outline is shown (to see what the new one may overlap) and no pins (taps place corners);
+    // while painting, every zone (they are what is tapped) and no pins
+    const show: MapLayers = draft ? { plots: true, zones: true, tasks: false } : paint ? { ...layers, zones: true, tasks: false } : layers
+    const zoneById = new Map((zones.data ?? []).map((z) => [z.id, z]))
+    const painted = paint ? paint.zones.flatMap((id) => zoneById.get(id) ?? []) : []
+    const paintedIds = paint ? new Set(paint.zones) : undefined
     // a zone's pin goes by its blob (the blob is placed clear of smaller zones inside it)
     const spots = show.tasks
       ? taskSpots(tasks.data ?? [], plots.data ?? [], zones.data ?? []).map((s) => {
@@ -215,7 +292,10 @@ export function MapPage() {
     const hidden = (Object.keys(layers) as (keyof MapLayers)[]).filter((k) => !layers[k]).length
     const sheetOpen = Boolean(selected) || taskAt !== null
     return (
-      <div className="fieldmap-page">
+      <div
+        className={`fieldmap-page${paint ? ' is-painting' : ''}`}
+        style={dockHeight !== null ? ({ '--dock-h': `${dockHeight}px` } as CSSProperties) : undefined}
+      >
         <h1 className="visually-hidden">Mapa do terreno</h1>
         <FieldMap key={`${photo.width}x${photo.height}`} photo={photo} zoomPosition="topright">
           <FieldLayers
@@ -225,11 +305,13 @@ export function MapPage() {
               (z) => !(draft?.kind === 'zone' && z.id === draft.id) && (show.zones || z.id === selectedId),
             )}
             today={statusDay}
-            selectedId={draft ? null : selectedId}
+            selectedId={draft || paint ? null : selectedId}
             centreSelected={centreSelected}
-            onSelectZone={draft ? undefined : tapZone}
-            onSelectPlot={draft ? undefined : (p) => navigate(`/plots/${p.id}`)}
-            onBackgroundClick={draft ? undefined : tapBackground}
+            painted={paintedIds}
+            paintTool={paint?.tool ?? null}
+            onSelectZone={draft ? undefined : paint ? paintZone : tapZone}
+            onSelectPlot={draft || paint ? undefined : (p) => navigate(`/plots/${p.id}`)}
+            onBackgroundClick={draft || paint ? undefined : tapBackground}
             interactive={!draft}
           />
           {spots.length > 0 && <TaskPins spots={spots} selectedKey={taskAt} onPick={pickTasks} />}
@@ -246,7 +328,7 @@ export function MapPage() {
             />
           )}
         </FieldMap>
-        {!draft && (
+        {!draft && !paint && (
         <div className="map-overlay map-overlay--bottom-left">
           <div className="row">
             {/* what is shown and what the colours mean, in one panel: two buttons stay clear of “Desenhar” on a phone */}
@@ -305,7 +387,15 @@ export function MapPage() {
           )}
         </div>
         )}
-        {!draft && (
+        {paint && !draft && (
+          <div className="map-top">
+            <PaintBanner paint={paint} onCancel={() => {
+              setPaint(null)
+              if (!logEntry.busy) logEntry.clear()
+            }} onTakeLast={() => setPaint(takeLast(paint))} />
+          </div>
+        )}
+        {!draft && !paint && (
           <div className="map-top">
             <div className="map-top__row">
               <PlotSwitcher plots={plots.data ?? []} value={chosenPlot ? chosenPlot.id : 'all'} onChange={choosePlot} />
@@ -315,7 +405,7 @@ export function MapPage() {
               <AsOfBanner asOf={viewing} today={today} loading={!pastExact} failed={pastFailed} onToday={() => setAsOf(null)} />
             ) : (
               // not over the zone's sheet (it centres its zone above), nor over the error note
-              !sheetOpen && !failed && <DryBanner zones={dry} />
+              !sheetOpen && !failed && <DryBanner zones={dry} onWater={(zs) => startPainting(startPaint('watering', zs.map((z) => z.id)))} />
             )}
           </div>
         )}
@@ -342,6 +432,21 @@ export function MapPage() {
           {toast && (
             <span key={toast.n} className="map-toast">
               {toast.text}
+              {toast.undo && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="map-toast__undo"
+                    onClick={() => {
+                      toast.undo?.()
+                      say(toast.text.startsWith('Rega') ? 'Rega anulada.' : 'Registo anulado.')
+                    }}
+                  >
+                    Anular
+                  </button>
+                </>
+              )}
             </span>
           )}
         </output>
@@ -356,9 +461,10 @@ export function MapPage() {
             {/* looking back: logging and editing still act on today, so they say so */}
             {pastState && <p className="muted">O que registares ou editares fica com o dia de hoje.</p>}
             <div className="row form__actions">
-              <Link className="btn btn-primary" to={`/log?zone=${selected.id}`}>
+              {/* the tools with this zone painted; picking one keeps it */}
+              <button type="button" className="btn btn-primary" onClick={() => startPainting(startPaint(null, [selected.id]))}>
                 <Icon name="add" /> {pastState ? 'Registar hoje' : 'Registar'}
-              </Link>
+              </button>
               <Link className="btn" to={`/zones/${selected.id}`}>
                 Histórico e tarefas
               </Link>
@@ -391,7 +497,7 @@ export function MapPage() {
           />
         )}
         {/* stays while the legend is open (under its sheet), so focus can come back to it */}
-        {!draft && !sheetOpen && !menuOpen && (
+        {!draft && !paint && !sheetOpen && !menuOpen && (
           <div className="map-overlay map-overlay--bottom-right">
             <button
               type="button"
@@ -406,10 +512,46 @@ export function MapPage() {
           </div>
         )}
         {panel === 'legend' && !draft && !sheetOpen && <LegendSheet onClose={closeLegend} />}
-        {!draft && !sheetOpen && !menuOpen && panel !== 'legend' && (
+        {!draft && !paint && !sheetOpen && !menuOpen && panel !== 'legend' && (
           <button type="button" className="fab" onClick={() => setMenuOpen(true)}>
             <Icon name="add" /> Desenhar
           </button>
+        )}
+        {!draft && (
+          <div ref={dockRef} className={`paint-dock${paint ? ' paint-dock--painting' : ''}`}>
+            <PaintTools paint={paint} onPick={pickTool} />
+            {paint && (
+              <>
+                {/* the zones without aiming at the photo */}
+                <PaintZoneList
+                  // the plot the map is about first
+                  plots={[...(plots.data ?? [])].sort((a, b) => Number(b.id === chosenPlot?.id) - Number(a.id === chosenPlot?.id))}
+                  zones={zones.data ?? []}
+                  painted={paintedIds ?? new Set()}
+                  onToggle={paintZone}
+                />
+                {paint.tool === 'watering' && painted.length > 0 ? (
+                  <WaterForm
+                    key={paintRun}
+                    painted={painted}
+                    allZones={zones.data ?? []}
+                    plots={plots.data ?? []}
+                    tasks={tasks.data ?? []}
+                    today={today}
+                    busy={logEntry.busy}
+                    error={logEntry.error}
+                    onSave={logEntry.submit}
+                  />
+                ) : (
+                  <p className="paint-dock__hint">
+                    {paint.tool === 'watering'
+                      ? 'Toca no mapa nas zonas que regaste, ou escolhe-as da lista.'
+                      : 'Escolhe o que fizeste nestas zonas.'}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
         )}
         {menuOpen && (
           <DrawMenu
