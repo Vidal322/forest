@@ -20,18 +20,20 @@ test('the map shows the zones as they were on a past day, and goes back to today
   expect(res.ok()).toBeTruthy()
 
   await page.goto('/')
-  // its outline, found through its label (the field may hold other zones: the walkthrough's)
-  const labelId = await page.locator('.map-label--zone', { hasText: 'Old sowing' }).getAttribute('id')
-  const zone = page.locator(`path.map-zone[aria-describedby="${labelId}"]`)
-  // sown 20 days ago, never watered: dry today
-  await expect(zone).toHaveAttribute('fill', '#F26B1D')
+  // its outline (the field may hold other zones: the walkthrough's) and its blob, which says its state
+  const zone = page.locator(`path.map-zone--${zoneId}`)
+  const blob = (state: string) => page.getByRole('button', { name: new RegExp(`^Z\\d+ Old sowing, ${state}$`) })
+  // sown 20 days ago, never watered: dry today, hatched in orange
+  await expect(blob('por regar')).toBeVisible()
+  await expect(zone).toHaveAttribute('stroke', '#F26B1D')
 
   await page.getByRole('button', { name: 'Camadas' }).click()
   await page.getByLabel('Dia', { exact: true }).fill(fieldDay(-18))
   await expect(page.getByText(/^A ver /)).toBeVisible()
   await expect(page.getByText('há 18 dias')).toBeVisible()
   // two days after sowing it was just sown
-  await expect(zone).toHaveAttribute('fill', '#F2D14A')
+  await expect(blob('semeada')).toBeVisible()
+  await expect(zone).toHaveAttribute('stroke', '#FFFFFF')
   await shot(page, 'map-as-of-panel')
   await page.getByRole('button', { name: 'Camadas' }).click()
   await shot(page, 'map-as-of')
@@ -39,12 +41,12 @@ test('the map shows the zones as they were on a past day, and goes back to today
   // before anything was logged: nothing there yet
   await page.getByRole('button', { name: 'Camadas' }).click()
   await page.getByLabel('Dia', { exact: true }).fill(fieldDay(-25))
-  await expect(zone).toHaveAttribute('fill', '#FFFFFF')
+  await expect(blob('sem nada')).toBeVisible()
   await page.getByRole('button', { name: 'Camadas' }).click()
 
-  // near its corner: the walkthrough's smaller zone lies over its middle (and gave the field a scale, so the sheet
-  // shows the area instead of "Nothing logged here yet")
-  await zone.click({ position: { x: 6, y: 6 } })
+  // its blob opens it (other specs' plots and zones crowd its outline; the walkthrough gave the field a scale, so the
+  // sheet shows the area instead of "Ainda não registaste nada aqui")
+  await blob('sem nada').click()
   const sheet = page.getByRole('region', { name: 'Old sowing' })
   await expect(sheet).toContainText('Sem nada')
   // its actions still act on today, and say so
@@ -54,7 +56,7 @@ test('the map shows the zones as they were on a past day, and goes back to today
   await shot(page, 'map-as-of-sheet')
   await page.getByRole('button', { name: 'Voltar a hoje' }).click()
   await expect(page.getByText(/^A ver /)).toHaveCount(0)
-  await expect(zone).toHaveAttribute('fill', '#F26B1D')
+  await expect(blob('por regar')).toBeVisible()
   await expect(sheet).toContainText('Por regar')
   await expect(sheet.getByRole('link', { name: 'Registar', exact: true })).toBeVisible()
   await expect(sheet).not.toContainText('fica com o dia de hoje')

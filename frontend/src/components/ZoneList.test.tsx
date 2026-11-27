@@ -41,8 +41,8 @@ describe('ZoneList', () => {
       .getAllByRole('button')
       .map((b) => b.textContent!.match(/^Z\d+ ([A-H])/)![1])
     expect(names.join('')).toBe('ECHDFGAB')
-    expect(screen.getByRole('button', { name: /F path with a task · 2 tarefas por fazer/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /G watered with a task · 1 tarefa por fazer/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /F path with a task, 2 tarefas por fazer/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /G watered with a task, 1 tarefa por fazer/ })).toBeInTheDocument()
   })
 
   it('shows each zone’s code before its name, and "nova" until a zone made offline reaches the server', () => {

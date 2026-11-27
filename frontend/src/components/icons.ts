@@ -36,6 +36,8 @@ export const PATHS = {
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
   zone: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
   plot: '<path d="M4 6l8-3 8 3v12l-8 3-8-3z"/>',
+  // a zone that needs water: a crossed-out drop
+  dry: '<path d="M12 3C9 8 6 11 6 14.5a6 6 0 0 0 12 0C18 11 15 8 12 3z"/><path d="M4 4l16 16"/>',
 } as const
 
 export type IconName = keyof typeof PATHS

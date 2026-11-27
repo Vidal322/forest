@@ -169,3 +169,26 @@ export function insertionIndex(corners: readonly FramePoint[], p: FramePoint): n
   }
   return best
 }
+
+/** Distance from p to the nearest edge of the ring (open or closed). */
+export function distToRing(p: FramePoint, ring: readonly FramePoint[]): number {
+  let d = Infinity
+  for (let i = 0; i < ring.length; i++) d = Math.min(d, distToSegment(p, ring[i]!, ring[(i + 1) % ring.length]!))
+  return d
+}
+
+/**
+ * Do two shapes (open rings) cover some ground in common? Shapes that only touch (a shared edge or corner,
+ * neighbouring zones) don't.
+ */
+export function ringsOverlap(a: readonly FramePoint[], b: readonly FramePoint[]): boolean {
+  for (let i = 0; i < a.length; i++) {
+    const p = a[i]!
+    const q = a[(i + 1) % a.length]!
+    if (b.some((c, j) => properlyCross(p, q, c, b[(j + 1) % b.length]!))) return true
+  }
+  // no edges cross: one is inside the other, or they are apart (or only touch)
+  const deepInside = (inner: readonly FramePoint[], outer: readonly FramePoint[]) =>
+    [...inner, centroid(inner)].some((p) => pointInRing(p, outer) && distToRing(p, outer) > 0.5)
+  return deepInside(a, b) || deepInside(b, a)
+}

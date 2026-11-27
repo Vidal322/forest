@@ -74,7 +74,7 @@ export function AsOfBanner({
         <strong>A ver {formatLongDay(asOf, today)}</strong>
         <span className="muted asof-banner__ago">
           {daysAgo(daysBetween(asOf, today))}
-          {loading && !failed && ' · a carregar…'}
+          {loading && !failed && ', a carregar…'}
         </span>
         {failed && <span className="asof-banner__error">{failed}</span>}
       </span>

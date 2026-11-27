@@ -19,7 +19,8 @@ const RULES: [string, RegExp][] = [
   ['emoji', EMOJI],
   ['arrow', ARROW],
   ['middle dot', /·/],
-  ['box-shadow', /box-?shadow/i],
+  // taking a shadow away (Leaflet's own, on the map labels) is the one use allowed
+  ['box-shadow', /box-?shadow(?!\s*:\s*none\s*;)/i],
   ['uppercase', /uppercase/i],
   ['gradient', /gradient\(/i],
 ]
@@ -68,12 +69,6 @@ const SOURCES = Object.fromEntries(
  * the page takes its entries out, and the list ends empty with P6. The shell and the shared components have none.
  */
 const ALLOWED: Record<string, string[]> = {
-  // P3, the map
-  'src/components/AsOf.tsx': ['middle dot: · a carregar…'],
-  'src/components/NeedsAttention.tsx': ['middle dot: ·'],
-  'src/components/ShapeEditor.tsx': ['middle dot: ·'],
-  'src/components/ZoneList.tsx': ['middle dot: ·'],
-  'src/map/FieldLayers.tsx': ['middle dot: ·'],
   // P4c, the log page goes
   'src/pages/LogPage.tsx': ['middle dot: ① toca nas zonas · ② toca no que fizeste · ③ Guardar', 'middle dot: ·', 'middle dot: · fecha'],
   // P5, the zone page
@@ -108,6 +103,8 @@ describe('anti-AI checklist, the automatic part', () => {
     expect(cssBreaches('/* box-shadow: none, uppercase */\n.a { color: red; }\n.b { text-transform: uppercase; }')).toEqual([
       'uppercase: .b { text-transform: uppercase; }',
     ])
+    // a shadow taken away is fine, any other is not
+    expect(cssBreaches('.a { box-shadow: none; }\n.b { box-shadow: 0 1px 2px red; }')).toEqual(['box-shadow: .b { box-shadow: 0 1px 2px red; }'])
   })
 
   it('styles.css has no shadows, gradients, capitals, emoji or arrows', () => {

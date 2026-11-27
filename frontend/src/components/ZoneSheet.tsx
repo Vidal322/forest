@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { formatHa, KIND_LABEL, zoneName, type Plot, type Zone } from '../api/plots'
 import { formatLongDay, relativeDay } from '../domain/dates'
 import { needsWater, STATUS_LABEL, zoneStatus } from '../domain/zoneStatus'
+import { STATUS_COLOR } from '../map/colors'
 import { StatusBadge } from './StatusBadge'
 import { Icon } from './Icon'
 import { ZoneCode } from './ZoneCode'
@@ -47,9 +48,12 @@ export function ZoneSheet({
   if (zone.area_ha !== null) facts.push(['Área', formatHa(zone.area_ha)])
   return (
     <section className="sheet" aria-labelledby="zone-sheet-title">
-      <div className="row">
-        <ZoneCode zone={zone} />
-        <h2 id="zone-sheet-title" ref={heading} tabIndex={-1}>
+      <div className="row sheet__head">
+        {/* the same paint blob as on the map */}
+        <span className="sheet__blob" style={{ '--paint': STATUS_COLOR[status] } as CSSProperties}>
+          <ZoneCode zone={zone} />
+        </span>
+        <h2 id="zone-sheet-title" className="place" ref={heading} tabIndex={-1}>
           {zoneName(zone)}
         </h2>
         <span className="spacer" />

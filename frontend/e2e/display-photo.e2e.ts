@@ -34,7 +34,7 @@ test('the map loads a light copy of a big photo, still lined up with the drawing
   try {
     const geom = rect(fw * 0.2, fh * 0.3, fw * 0.4, fh * 0.5) // off-centre: a shift would show
     const plotId = await putPlot(request, `Display plot ${Date.now()}`, geom)
-    await putZone(request, plotId, 'Display zone', geom)
+    const zoneId = await putZone(request, plotId, 'Display zone', geom)
     await page.goto('/')
     const img = page.getByRole('img', { name: 'Fotografia aérea do terreno' })
     await expect(img).toHaveAttribute('src', /\/api\/photos\/[0-9a-f-]+\.jpg\/display$/)
@@ -50,9 +50,8 @@ test('the map loads a light copy of a big photo, still lined up with the drawing
     const box = (await img.boundingBox())!
     const scale = box.width / fw // screen px per frame unit
     expect(box.height).toBeCloseTo(fh * scale, 0)
-    // the zone, found through its label (the field may hold other specs' zones)
-    const labelId = await page.locator('.map-label--zone', { hasText: 'Display zone' }).getAttribute('id')
-    const zone = (await page.locator(`path.map-zone[aria-describedby="${labelId}"]`).boundingBox())!
+    // the zone's outline (the field may hold other specs' zones)
+    const zone = (await page.locator(`path.map-zone--${zoneId}`).boundingBox())!
     // centres within 1 px; sizes within the outline's stroke
     expect(Math.abs(zone.x + zone.width / 2 - (box.x + fw * 0.4 * scale))).toBeLessThan(1)
     expect(Math.abs(zone.y + zone.height / 2 - (box.y + fh * 0.55 * scale))).toBeLessThan(1)

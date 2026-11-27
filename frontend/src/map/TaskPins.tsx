@@ -62,9 +62,9 @@ function Pin({
         className: `map-task-pin${n > 1 ? ' map-task-pin--many' : ''}${selected ? ' is-selected' : ''}`,
         // hidden from screen readers: the marker's title names the pin
         html: `<i aria-hidden="true">${mark}</i>${label ? `<span aria-hidden="true">${escape(text)}</span>` : ''}`,
-        // 44 px to tap; the dot sits just under the place's centre, clear of the zone's name
+        // 44 px to tap; up and to the right of the place's spot, clear of the zone's blob (its code) in the middle
         iconSize: [44, 44],
-        iconAnchor: [22, 0],
+        iconAnchor: [-8, 40],
       }),
     [mark, text, label, n, selected],
   )

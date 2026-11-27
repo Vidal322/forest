@@ -376,7 +376,7 @@ Acceptance:
   backfill order.
 
 ### P3 · Map: photo with paint marks
-Status: todo
+Status: done (2026-11-27)
 Touches: frontend (map page, FieldMap / FieldLayers, Legend, ZoneSheet look)
 Area: redesign, map
 Acceptance:

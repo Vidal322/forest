@@ -1,16 +1,17 @@
-import { DomEvent, latLngBounds, type LatLngBounds, type LeafletMouseEvent, type Tooltip as LeafletTooltip, type Polygon as LeafletPolygon, type PathOptions } from 'leaflet'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Polygon, Tooltip, useMap, useMapEvents } from 'react-leaflet'
-import { formatHa, type Plot, type Polygon as Geom, type Zone } from '../api/plots'
-import { zoneStatus, type ZoneStatus } from '../domain/zoneStatus'
-import { PLOT_COLOR, STATUS_COLOR } from './colors'
+import { divIcon, DomEvent, latLngBounds, type LatLngBounds, type LeafletMouseEvent, type Tooltip as LeafletTooltip, type Polygon as LeafletPolygon, type Marker as LeafletMarker, type PathOptions } from 'leaflet'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Marker, Polygon, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { formatHa, zoneCode, zoneName, type Plot, type Polygon as Geom, type Zone } from '../api/plots'
+import { STATUS_LABEL, zoneStatus, type ZoneStatus } from '../domain/zoneStatus'
+import { DRY_COLOR, OUTLINE_COLOR, PLOT_COLOR, STATUS_COLOR } from './colors'
+import { zoneMarks } from './marks'
 import { outerRingLatLngs, toFramePoint, toLatLng, type FramePoint } from './frame'
 import { openRing, pointInRing, ringArea } from './geometry'
 
 const ringLatLngs = (g: Geom) => outerRingLatLngs(g.coordinates)
 const corners = (g: Geom) => openRing(g.coordinates[0] ?? [])
 
-/** Zone labels only where the zone is wide enough on screen to hold one. */
+/** Zone names only where the zone is wide enough on screen to hold one (its blob is always there). */
 const LABEL_MIN_PX = 80
 
 function widthOf(g: Geom): number {
@@ -34,16 +35,25 @@ function onLabelText(label: HTMLElement, x: number, y: number): boolean {
   return x >= r.left - NAME_SLACK_PX && x <= r.right + NAME_SLACK_PX && y >= r.top - NAME_SLACK_PX && y <= r.bottom + NAME_SLACK_PX
 }
 
-function zoneStyle(status: ZoneStatus, selected: boolean): PathOptions {
-  const color = STATUS_COLOR[status]
+/**
+ * White outlines on the photo (dashed when the zone overlaps a bigger one); a dry zone is outlined and hatched in
+ * marking orange, so "por regar" never rests on the blob's colour alone. The fill is see-through but still takes taps.
+ */
+function zoneStyle(status: ZoneStatus, selected: boolean, dashed: boolean, hatch: string): PathOptions {
+  const dry = status === 'needs-water'
   return {
-    color: selected || status === 'unsown' ? '#fff' : color,
-    weight: selected ? 4 : 2,
-    fillColor: color,
-    fillOpacity: selected ? 0.7 : status === 'path' ? 0.55 : 0.45,
-    dashArray: status === 'needs-water' ? '6 4' : status === 'unsown' ? '3 3' : undefined,
+    color: selected || !dry ? OUTLINE_COLOR : DRY_COLOR,
+    weight: selected ? 4.5 : dry ? 3.5 : 2,
+    opacity: selected ? 1 : 0.9,
+    fillColor: dry ? `url(#${hatch})` : OUTLINE_COLOR,
+    fillOpacity: dry ? 1 : selected ? 0.25 : 0,
+    dashArray: dashed ? '5 4' : undefined,
+    lineJoin: 'round',
   }
 }
+
+const escape = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 /** Plots (outlines) and zones (filled by status) on the field map. */
 export function FieldLayers({
@@ -90,6 +100,10 @@ export function FieldLayers({
     () => [...zones].sort((a, b) => ringArea(corners(b.geom)) - ringArea(corners(a.geom)) || a.id.localeCompare(b.id)),
     [zones],
   )
+
+  const marks = useMemo(() => zoneMarks(zones), [zones])
+  // the hatching's pattern, unique per map (the log page and the map page each have one)
+  const hatch = `dry-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   const layerRefs = useRef(new Map<string, LeafletPolygon>())
   const selected = zones.find((z) => z.id === selectedId)
@@ -155,7 +169,12 @@ export function FieldLayers({
       {plots.map((p) => {
         const tappable = interactive && onSelectPlot !== undefined
         return (
-          <Polygon key={p.id} positions={ringLatLngs(p.geom)} interactive={false} pathOptions={{ color: PLOT_COLOR, weight: 3, fill: false }}>
+          <Polygon
+            key={p.id}
+            positions={ringLatLngs(p.geom)}
+            interactive={false}
+            pathOptions={{ color: PLOT_COLOR, weight: 2.5, opacity: 0.95, dashArray: '1 7', lineCap: 'round', fill: false }}
+          >
             <Tooltip
               // `interactive` is read by Leaflet only once: remount when it changes
               key={String(tappable)}
@@ -178,8 +197,8 @@ export function FieldLayers({
                   : undefined
               }
             >
-              {p.name}
-              {p.area_ha !== null ? ` · ${formatHa(p.area_ha)}` : ''}
+              <span className="place">{p.name}</span>
+              {p.area_ha !== null ? `, ${formatHa(p.area_ha)}` : ''}
             </Tooltip>
           </Polygon>
         )
@@ -187,7 +206,6 @@ export function FieldLayers({
       {ordered.map((z) => {
         const status = zoneStatus(z, today)
         const isSelected = z.id === selectedId || Boolean(selectedIds?.has(z.id))
-        const showLabel = z.label && z.kind === 'cultivation' && widthOf(z.geom) * scale >= LABEL_MIN_PX
         return (
           <Polygon
             // `interactive` is read by Leaflet only once: remount when it changes
@@ -196,9 +214,10 @@ export function FieldLayers({
               if (layer) layerRefs.current.set(z.id, layer)
               else layerRefs.current.delete(z.id)
             }}
-            className="map-zone"
+            // the id lets a test find one zone's outline among the others
+            className={`map-zone map-zone--${z.id}`}
             positions={ringLatLngs(z.geom)}
-            pathOptions={zoneStyle(status, isSelected)}
+            pathOptions={zoneStyle(status, isSelected, marks.get(z.id)?.dashed ?? false, hatch)}
             interactive={interactive}
             eventHandlers={
               onSelectZone
@@ -210,16 +229,112 @@ export function FieldLayers({
                   }
                 : undefined
             }
-          >
-            {showLabel && (
-              <Tooltip permanent direction="center" className="map-label map-label--zone">
-                {z.label}
-              </Tooltip>
-            )}
-          </Polygon>
+          />
         )
       })}
+      {/* the blobs after the outlines, so every zone's code sits above every outline */}
+      {ordered.map((z) => {
+        const mark = marks.get(z.id)
+        if (!mark) return null
+        return (
+          <ZoneBlob
+            key={`${z.id}:${interactive}`}
+            zone={z}
+            at={toLatLng(mark.at)}
+            status={zoneStatus(z, today)}
+            named={Boolean(z.label) && widthOf(z.geom) * scale >= LABEL_MIN_PX}
+            selected={z.id === selectedId || Boolean(selectedIds?.has(z.id))}
+            interactive={interactive}
+            onSelect={onSelectZone}
+          />
+        )
+      })}
+      <HatchPattern id={hatch} />
     </>
+  )
+}
+
+/** The dry zones' hatching, an SVG pattern in screen pixels (Leaflet draws paths in screen pixels too). */
+function HatchPattern({ id }: { id: string }) {
+  return (
+    <svg className="map-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id={id} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+          <path d="M0 0V10" stroke={DRY_COLOR} strokeWidth="3" strokeOpacity="0.85" />
+        </pattern>
+      </defs>
+    </svg>
+  )
+}
+
+/**
+ * A zone's code in a paint blob coloured by its status, its name under it in Alegreya italic with a dark halo.
+ * Fixed size on screen, so it reads at every zoom; 44 px to tap; a button for the keyboard and screen readers.
+ */
+function ZoneBlob({
+  zone,
+  at,
+  status,
+  named,
+  selected,
+  interactive,
+  onSelect,
+}: {
+  zone: Zone
+  at: ReturnType<typeof toLatLng>
+  status: ZoneStatus
+  named: boolean
+  selected: boolean
+  interactive: boolean
+  onSelect?: (z: Zone) => void
+}) {
+  const code = zoneCode(zone)
+  const name = zoneName(zone)
+  const icon = useMemo(
+    () =>
+      divIcon({
+        className: `zone-blob zone-blob--${status}${zone.code ? '' : ' zone-blob--new'}${selected ? ' is-selected' : ''}`,
+        html:
+          `<i style="--paint:${STATUS_COLOR[status]}" aria-hidden="true">${escape(code)}</i> ` +
+          (named ? `<span class="zone-blob__name" aria-hidden="true">${escape(name)}</span>` : ''),
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
+      }),
+    [status, selected, code, name, named, zone.code],
+  )
+  // what screen readers hear, whether the name shows or not: "Z1 Clareira, por regar". Leaflet keeps a divIcon's
+  // element across icon changes and sets nothing on it: kept current here.
+  const label = `${code} ${name}, ${STATUS_LABEL[status].toLowerCase()}`
+  const marker = useRef<LeafletMarker>(null)
+  useEffect(() => {
+    marker.current?.getElement()?.setAttribute('aria-label', label)
+  }, [label, icon])
+  return (
+    <Marker
+      ref={marker}
+      position={at}
+      icon={icon}
+      interactive={interactive}
+      keyboard={interactive}
+      zIndexOffset={selected ? 500 : 0}
+      eventHandlers={
+        onSelect
+          ? {
+              click: (e) => {
+                DomEvent.stopPropagation(e) // not a background tap
+                onSelect(zone)
+              },
+              // Leaflet makes the blob a focusable button but gives it no keys: Enter and Space open the zone
+              keydown: (e) => {
+                const key = (e.originalEvent as KeyboardEvent).key
+                if (key !== 'Enter' && key !== ' ') return
+                DomEvent.preventDefault(e.originalEvent)
+                onSelect(zone)
+              },
+            }
+          : undefined
+      }
+    />
   )
 }
 

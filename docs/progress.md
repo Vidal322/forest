@@ -447,3 +447,9 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
 - Review: no blocking findings. Minor, left as is: zone writes in one plot now queue up (only mentioned in passing in the docs); CSV codes repeat across plots and are matched by the Parcelas column only (author's choice); `walkthrough.e2e.ts` flakes at its offline steps (lines ~93 and ~105), also on master.
 - Browser check: full e2e suite 16/16 on the second run (one walkthrough flake on the first); read the list and offline sheet screenshots at Pixel 7 size.
 - Follow-ups: the walkthrough e2e flake should be fixed in its own item.
+
+## 2026-11-27 · P3 Map: photo with paint marks — merged (squash of branch auto/P3)
+- Change: the map now looks like the mockup. White zone outlines (dashed when a zone overlaps a bigger one), dry zones hatched and outlined in orange, dotted plot outlines with Alegreya names, and each zone's code in a status-coloured paint blob (44 px tap area, focusable). A plot switcher (remembered on the phone) fits the map to a plot and has an arrow to open it. A dry-zones banner links to the rain log. New "Legenda" sheet. The "N zonas precisam de atenção" pill was removed (product call). The anti-AI check now allows `box-shadow: none`.
+- Review: no blocking findings. Minor, left as is: the banner covers part of the top of the map and long plot names are cut in the switcher. The attention pill is gone, so zones that only need sowing are flagged only in the Zonas list and by task pins.
+- Browser check: e2e 17/17 with `--no-deps` incl. the new map-paint spec; screenshots read at Pixel 7 size. `walkthrough.e2e.ts` still flakes at "Rega guardada" (also on master).
+- Follow-ups: owner to decide whether to bring back the attention pill; fix the walkthrough flake in its own item.

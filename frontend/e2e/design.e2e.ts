@@ -17,8 +17,6 @@ async function smallTargets(page: Page): Promise<string[]> {
     )
     const out: string[] = []
     for (const el of controls) {
-      // Leaflet's own zoom buttons and attribution get the 44 px look with the map (P3)
-      if (el.closest('.leaflet-control-container')) continue
       if (el.closest('[aria-hidden="true"], [inert], .visually-hidden')) continue
       if ((el as HTMLButtonElement).disabled) continue
       // a checkbox, a radio or a hidden file input is hit through its label

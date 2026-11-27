@@ -46,7 +46,7 @@ export function ShapeEditor({
       {draft.corners.length >= 3 && (
         <p className="muted small">
           {draft.corners.length} cantos
-          {metresPerUnit ? ` · ${formatHa((ringArea(draft.corners) * metresPerUnit ** 2) / 10_000)}` : ''}
+          {metresPerUnit ? `, ${formatHa((ringArea(draft.corners) * metresPerUnit ** 2) / 10_000)}` : ''}
         </p>
       )}
       <div className="row">

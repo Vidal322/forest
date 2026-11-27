@@ -30,6 +30,8 @@
   --paint-unsown: #fff;
   --paint-path: #b8b4a8;
   --halo: #1e2416;
+  /* text on the photo: a 4 px halo all round */
+  --halo-4: 0 0 2px var(--halo), 0 0 4px var(--halo), 1px 1px 1px var(--halo), -1px -1px 1px var(--halo), 1px -1px 1px var(--halo), -1px 1px 1px var(--halo);
 
   /* radii by size */
   --r-control: 12px;
@@ -274,16 +276,12 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .fieldmap-page { position: relative; }
 .map-overlay { position: absolute; z-index: 1000; }
 .map-overlay--bottom-left { left: max(10px, env(safe-area-inset-left)); bottom: 10px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 0.5rem; }
-.map-overlay--top { top: 64px; left: 50%; transform: translateX(-50%); width: min(92%, 420px); margin: 0; }
-/* on a phone the note would cover the zoom-out button: it goes below the zoom buttons, like the attention pill */
-@media (max-width: 640px) { .map-overlay--top { top: 112px; } }
+.map-overlay--top { top: 64px; left: max(12px, env(safe-area-inset-left)); right: 68px; max-width: 420px; margin: 0; }
 .map-btn {
   min-height: 44px; padding: 0 1rem; border-radius: var(--r-button); font: inherit; font-weight: 700; cursor: pointer;
   border: 1.5px solid var(--border); background: var(--sheet); color: var(--ink);
 }
 .map-panel { background: var(--sheet); border-radius: var(--r-button); padding: 0.75rem; border: 1.5px solid var(--border); max-width: 260px; }
-.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.88rem; }
-.legend li { display: flex; align-items: center; gap: 0.5rem; }
 .swatch { width: 16px; height: 16px; border-radius: 4px; display: inline-block; flex: none; border: 1px solid rgba(0, 0, 0, 0.15); }
 .swatch--outline { background: transparent; border: 3px solid; }
 .badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: var(--r-control); font-size: 0.8rem; font-weight: 700; color: #fff; background: var(--ink-2); }
@@ -300,14 +298,14 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 }
 .facts__row { display: contents; }
 
-/* labels drawn on the map */
+/* labels drawn on the map: white with a 4 px dark halo, place names in Alegreya italic */
 .leaflet-tooltip.map-label {
-  background: none; border: 0; padding: 0; color: #fff; font-weight: 700;
-  text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 6px var(--halo); white-space: nowrap;
+  background: none; border: 0; padding: 0; color: #fff; font-weight: 700; box-shadow: none;
+  text-shadow: var(--halo-4); white-space: nowrap;
 }
 .leaflet-tooltip.map-label::before { display: none; }
-.map-label--plot { font-size: 14px; color: #eaffd9; }
-.map-label--zone { font-size: 12px; }
+.map-label--plot { font-size: 15px; }
+.map-label--plot .place { font-size: 17px; }
 /* a plot's name opens its page: underlined, with room around it for a thumb */
 .leaflet-tooltip.map-label--link { padding: 10px 8px; margin: -10px -8px; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -351,6 +349,7 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .page-subtitle { margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--ink-2); }
 .zone-list__hint { font-size: 0.85rem; color: var(--ink-2); margin: 0 0 0.25rem; }
 .zone-list__meta { font-size: 0.88rem; color: var(--ink-2); }
+.zone-list__tasks { display: block; }
 .zone-list h3 { font-size: 0.95rem; font-weight: 700; color: var(--ink-2); margin: 0.5rem 0 0.25rem; }
 .zone-list button .status-badge { flex-shrink: 0; white-space: nowrap; }
 .zone-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
@@ -535,19 +534,6 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
 .pair-chips { list-style: none; padding: 0; margin: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .align-switch { margin: 0 0 0.5rem; border: 0; padding: 0; }
 .setup-map.is-active { outline: 3px solid var(--pine); }
-/* "Needs attention": a pill under the zoom buttons, its list opens downwards and scrolls within the map */
-.map-overlay--attention {
-  top: 112px; bottom: 72px; left: max(10px, env(safe-area-inset-left));
-  display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; pointer-events: none;
-}
-.map-overlay--attention > * { pointer-events: auto; }
-.map-overlay--attention .map-panel--scroll { max-height: none; min-height: 0; }
-.map-btn--attention { border-color: var(--paint-dry); }
-.map-btn__chevron { margin-left: 0.4rem; vertical-align: -0.25em; }
-.attention h3 { display: flex; align-items: center; gap: 0.4rem; }
-.attention__count { background: var(--ink); }
-.attention__none { margin: 0; }
-
 /* ---------- task pins and layers (map) ---------- */
 /* 44 px to tap; the red dot sits at the top, just under the place's centre */
 .leaflet-marker-icon.map-task-pin { display: flex; justify-content: center; align-items: flex-start; }
@@ -561,14 +547,12 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
   position: absolute; left: 38px; top: 9px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 0 3px var(--halo), 0 0 3px var(--halo), 0 0 6px var(--halo); pointer-events: none;
 }
-.swatch--pin { border-radius: 50%; background: var(--rust); border: 2px solid #fff; outline: 1px solid rgba(0, 0, 0, 0.45); }
 .map-btn__dot { display: inline-block; width: 9px; height: 9px; margin-left: 0.4rem; border-radius: 50%; background: var(--paint-dry); vertical-align: middle; }
 .layers { border: 0; padding: 0; margin: 0; min-width: 0; }
 .layers legend { font-size: 0.9rem; font-weight: 700; padding: 0; margin-bottom: 0.25rem; }
 .layers__opt { margin: 0; display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding-right: 0.5rem; cursor: pointer; }
 .layers__opt input { width: 22px; height: 22px; margin: 0; }
 .task__body--static { cursor: default; }
-.layers__key { font-size: 0.9rem; margin: 0.6rem 0 0.35rem; padding-top: 0.6rem; border-top: 1px solid var(--divider); }
 
 /* ---------- map: show state as of a past day ---------- */
 .asof { border: 0; padding: 0.6rem 0 0; margin: 0.6rem 0 0; min-width: 0; border-top: 1px solid var(--divider); display: grid; gap: 0.4rem; }
@@ -577,8 +561,7 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
 .asof__slider { width: 100%; min-height: 44px; margin: 0; accent-color: var(--pine); }
 .asof__hint { margin: 0; font-size: 0.85rem; }
 .asof-banner {
-  display: flex; align-items: center; gap: 0.6rem;
-  max-width: min(360px, calc(100vw - 24px)); padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  display: flex; align-items: center; gap: 0.6rem; box-sizing: border-box; padding: 0.4rem 0.4rem 0.4rem 0.8rem;
   background: var(--sheet); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r-button);
 }
 .asof-banner--warn { border-color: var(--paint-dry); }
@@ -588,3 +571,70 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
 .asof-banner__error { display: block; font-size: 0.85rem; }
 .asof-banner__today { min-height: 44px; flex: none; }
 .sheet .sheet__asof { margin: 0 0 0.25rem; font-weight: 700; }
+
+/* ---------- map: plot switcher, dry-zones banner, paint blobs, legend ---------- */
+/* the top left of the map: the plot switcher, then a banner; the zoom buttons sit under "Terreno todo" on the right */
+.map-top {
+  position: absolute; z-index: 1000; top: 10px; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none;
+}
+.map-top > * { pointer-events: auto; }
+.map-top__row { display: flex; gap: 8px; align-items: center; max-width: calc(100% - 150px); min-width: 0; }
+.map-top > .dry-banner, .map-top > .asof-banner { align-self: stretch; margin-right: 56px; max-width: 460px; }
+.fieldmap-page .leaflet-top.leaflet-right .leaflet-control { margin-top: 62px; margin-right: max(10px, env(safe-area-inset-right)); }
+.plot-switch { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.plot-switch select {
+  appearance: none; height: 44px; max-width: 100%; padding: 0 34px 0 14px; text-overflow: ellipsis;
+  border: 1.5px solid var(--border); border-radius: var(--r-button); background: var(--sheet); color: var(--ink);
+  font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer;
+}
+.plot-switch__chevron { position: absolute; right: 12px; pointer-events: none; color: var(--ink); }
+.map-btn--link { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; box-sizing: border-box; color: var(--ink); }
+.dry-banner {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 6px 14px 6px 10px;
+  background: var(--sheet); border: 2px solid var(--paint-dry); border-radius: var(--r-button);
+  color: var(--ink); text-decoration: none; font-size: 0.95rem; line-height: 1.3;
+}
+.dry-banner__icon { flex: none; color: var(--rust-icon); }
+.dry-banner__names .place { font-size: 1.07em; }
+.dry-banner__hint { color: var(--ink-2); }
+.map-overlay--bottom-right {
+  right: max(12px, env(safe-area-inset-right)); bottom: 76px;
+  display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.5rem;
+}
+
+/* a zone's code in a blob of marking paint (colour = status), its name under it; 44 px to tap */
+.leaflet-marker-icon.zone-blob { display: flex; align-items: center; justify-content: center; }
+.zone-blob i {
+  display: flex; align-items: center; justify-content: center; min-width: 40px; height: 30px; padding: 0 5px; box-sizing: border-box;
+  background: var(--paint); color: #1f1a12; font-style: normal; font-weight: 700; font-size: 16px; line-height: 1;
+  border-radius: 52% 48% 55% 45% / 50% 58% 42% 50%;
+}
+.zone-blob--new i { font-size: 12px; }
+.zone-blob.is-selected i { outline: 3px solid #fff; outline-offset: 2px; }
+.zone-blob__name {
+  position: absolute; top: 38px; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font-family: var(--font-place); font-style: italic; font-weight: 700; font-size: 16px; color: #fff; text-shadow: var(--halo-4);
+}
+.map-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.legend__lead--first { margin-top: 0.25rem; }
+.legend__lead { margin: 0.6rem 0 0.4rem; font-size: 0.9rem; color: var(--ink-tint); }
+.legend__list { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.4rem; font-size: 0.9rem; }
+.legend__list li { display: flex; align-items: center; gap: 0.6rem; }
+.legend__blob {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 28px; flex: none;
+  background: var(--paint); color: #1f1a12; font-weight: 700; font-size: 14px;
+  border-radius: 52% 48% 55% 45% / 50% 58% 42% 50%; outline: 1px solid var(--border); outline-offset: -1px;
+}
+.legend__patch { flex: none; }
+.legend__pin { width: 20px; height: 20px; margin: 0 10px; flex: none; border-radius: 50%; background: var(--rust); border: 2px solid #fff; outline: 1px solid var(--ink); }
+
+/* the zone's sheet: the same blob as on the map, the name in Alegreya italic */
+.sheet__head { flex-wrap: nowrap; }
+.sheet__blob {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 44px; height: 32px; padding: 0 6px; box-sizing: border-box;
+  background: var(--paint); border-radius: 52% 48% 55% 45% / 50% 58% 42% 50%; outline: 1px solid var(--border); outline-offset: -1px;
+}
+.sheet .row > .sheet__blob .zone-code { font-size: 1.1rem; color: #1f1a12; }
+.sheet__head h2.place { font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; }

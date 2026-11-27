@@ -34,7 +34,7 @@ export function ZoneList({
           <section key={p.id} aria-label={p.name}>
             <h3>
               <Link to={`/plots/${p.id}`}>
-                {p.name} <Icon name="next" size={16} />
+                <span className="place">{p.name}</span> <Icon name="next" size={16} />
               </Link>
             </h3>
             <ul>
@@ -44,13 +44,12 @@ export function ZoneList({
                   <li key={z.id}>
                     <button type="button" onClick={() => onPick(z)}>
                       <span>
-                        <ZoneCode zone={z} /> {zoneName(z)}
+                        <ZoneCode zone={z} /> <span className="place">{zoneName(z)}</span>
                         {z.open_task_count > 0 && (
                           <>
-                            {' '}
-                            <span className="zone-list__meta">
-                              · {taskCount(z.open_task_count)}
-                            </span>
+                            {/* on its own line; read as one sentence */}
+                            <span className="visually-hidden">,</span>{' '}
+                            <span className="zone-list__meta zone-list__tasks">{taskCount(z.open_task_count)}</span>
                           </>
                         )}
                       </span>

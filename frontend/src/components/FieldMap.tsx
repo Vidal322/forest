@@ -35,6 +35,7 @@ export function FieldMap({
   children,
   wheelZoom = true,
   doubleTapZoom = true,
+  zoomPosition = 'topleft',
 }: {
   photo: FieldPhoto
   children?: ReactNode
@@ -42,6 +43,8 @@ export function FieldMap({
   wheelZoom?: boolean
   /** false where every tap places something: a double-tap would place it twice. */
   doubleTapZoom?: boolean
+  /** where the zoom buttons go (the map page keeps its top left for the plot switcher) */
+  zoomPosition?: 'topleft' | 'topright'
 }) {
   const { width, height } = photo
   const bounds = useMemo(() => frameBounds(width, height), [width, height])
@@ -94,7 +97,7 @@ export function FieldMap({
         scrollWheelZoom={wheelZoom}
         doubleClickZoom={doubleTapZoom}
       >
-        <ZoomControl position="topleft" zoomInTitle="Aproximar" zoomOutTitle="Afastar" />
+        <ZoomControl position={zoomPosition} zoomInTitle="Aproximar" zoomOutTitle="Afastar" />
         {photo.image && !isIdentity(photo.image.affine) ? (
           <AffineImage
             url={photo.url}
