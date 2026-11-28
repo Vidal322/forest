@@ -448,7 +448,7 @@ Acceptance:
 - The e2e waits for the map to settle before the screenshot.
 
 ### P4e · Stable zone order in the "Outro, Adubar" kg test
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (QuickLogForm, MapPaint.test.tsx)
 Area: tests, log
 Acceptance:

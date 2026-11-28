@@ -480,3 +480,9 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
 - Review: no blocking findings. Minor, left as is: no unit test for `checkDraft().place` (labelled and unlabelled zone); the stats page is long on a phone (unchanged content). The known flaky "Outro, Adubar" kg test (P4e) blocked the hook several times.
 - Browser check: e2e 25 of 25 passed, including the new `screens.e2e.ts`. Screenshots in `frontend/e2e-results/`: screens-tasks, screens-plot, screens-stats, screens-species, screens-species-form, screens-field, screens-more, screens-draw-menu, walkthrough-04-draw-menu, walkthrough-07-zone-outline, walkthrough-07b-zone-details.
 - Follow-ups: P4e still open.
+
+## 2026-11-28 · P4e Stable zone order in the "Outro, Adubar" kg test — merged
+- Change: test only, nothing changes for the user. The zone order was never wrong; the cause was a focus race: after "Acrescentar kg" QuickLogForm moves focus to the first kg field on the next animation frame, and the test sometimes typed into Z2 Alto before that. The test now waits for focus on the first field, and the zone sort was removed, so it checks painted order.
+- Review: one minor finding, no change needed (the fix differs from the two options in the acceptance text but meets its intent). Author: 15 of 15 runs passed (1 in 8 failed before); reviewer: 8 of 8.
+- Browser check: not needed (test only).
+- Follow-ups: none.

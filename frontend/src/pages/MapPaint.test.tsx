@@ -530,12 +530,13 @@ describe('painting with Plantar, Semear and Outro', () => {
     expect(within(form).getByRole('checkbox', { name: /Adubar a clareira/ })).toBeChecked()
     expect(within(form).getByRole('checkbox', { name: /Regar a clareira/ })).not.toBeChecked()
     await userEvent.click(within(form).getByRole('button', { name: 'Acrescentar kg' }))
+    // focus moves to the first field on the next frame: wait for it, or the typing for Alto can land on Clareira
+    await waitFor(() => expect(within(form).getByRole('textbox', { name: 'Z1 Clareira, kg' })).toHaveFocus())
     await userEvent.type(within(form).getByRole('textbox', { name: 'Z2 Alto, kg' }), '5')
     await userEvent.click(within(form).getByRole('button', { name: 'Guardar adubação' }))
     const toast = await screen.findByText(/^Adubação guardada em Clareira e Alto\. Tarefa feita: Adubar a clareira\./)
-    const fertBody = putsTo(calls, '/api/activities')[0]!.body as { zones: { zone_id: string }[] }
-    fertBody.zones.sort((x, y) => (x.zone_id === testZone.id ? -1 : y.zone_id === testZone.id ? 1 : 0))
-    expect(fertBody).toEqual({
+    // the zones go in the order they were painted
+    expect(putsTo(calls, '/api/activities')[0]!.body).toEqual({
       type: 'fertilizing',
       performed_on: fieldToday(),
       notes: null,
