@@ -470,6 +470,15 @@ Acceptance:
   the legend). "Corrigir" edits the counts as today.
 - Zone notes, kind (caminho) and "Editar contorno" stay. The anti-AI checklist passes; its allow-list entries go.
 
+### P5a · Species order in history sentences
+Status: todo
+Touches: frontend (historyWords.ts)
+Area: redesign, zone-page
+Acceptance:
+- In a planting sentence the species come in the same order as the tree legend (by created_at rank), so it reads
+  "sobreiro (20) e castanheiro (10)", not in API order.
+- A test covers two species added in the opposite order to the API's.
+
 ### P6 · The other screens in the new style
 Status: done (2026-11-28)
 Touches: frontend (tasks, species, stats, plot page, field setup, draw zone, more)
