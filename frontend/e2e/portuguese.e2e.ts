@@ -16,7 +16,7 @@ test('the app speaks Portuguese: page language, installed name, the map and the 
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-PT')
   const tabs = page.getByRole('navigation', { name: 'Principal' }).last()
-  await expect(tabs.getByRole('link')).toHaveText([/Mapa/, /Registar/, /Tarefas/, /Mais/])
+  await expect(tabs.getByRole('link')).toHaveText([/Mapa/, /Tarefas/, /Mais/])
   await page.getByRole('button', { name: 'Camadas' }).click()
   await expect(page.getByRole('group', { name: 'Mostrar no mapa' })).toBeVisible()
   await shot(page, 'portuguese-map-layers')

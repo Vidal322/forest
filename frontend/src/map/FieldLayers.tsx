@@ -117,7 +117,7 @@ export function FieldLayers({
 
   const marks = useMemo(() => zoneMarks(zones), [zones])
   const paintColor = paintTool && paintTool !== 'other' ? PAINT_FILL[paintTool] : OUTLINE_COLOR
-  // the hatching's pattern, unique per map (the log page and the map page each have one)
+  // the hatching's pattern, unique per map (two maps can be mounted at once)
   const hatch = `dry-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
   const layerRefs = useRef(new Map<string, LeafletPolygon>())

@@ -63,7 +63,7 @@ describe('Layout', () => {
     renderApp('/')
     const tabs = screen.getAllByRole('navigation', { name: 'Principal' })[1]!
     await waitFor(() => expect(within(tabs).getByRole('link', { name: 'Tarefas' })).toBeInTheDocument())
-    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['Mapa', 'Registar', 'Tarefas', 'Mais'])
+    expect(within(tabs).getAllByRole('link').map((l) => l.textContent)).toEqual(['Mapa', 'Tarefas', 'Mais'])
   })
 
   it('has a friendly page for unknown addresses', () => {

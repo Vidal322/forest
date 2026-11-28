@@ -133,3 +133,25 @@ test('the zone sheet paints its zone with no tool yet, and the list picks zones 
   await expect(page.getByText(/A regar/)).toBeHidden()
   await expect(page.getByRole('button', { name: 'Desenhar' })).toBeVisible()
 })
+
+test('an old /log link opens the map with the water tool and its zones painted; there is no Log tab', async ({ page, request }) => {
+  await ensureField(request)
+  const n = Date.now() % 100000
+  const plotId = await putPlot(request, `Parcela antiga ${n}`, rect(640, 400, 300, 200))
+  const name = `Zona do marcador ${n}`
+  const zone = await putZone(request, plotId, name, rect(660, 420, 200, 160))
+
+  await page.goto(`/log?zone=${zone}`)
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('A regar 1 zona')).toBeVisible()
+  const tools = page.getByRole('group', { name: 'Registar o que fizeste' })
+  await expect(tools.getByRole('button', { name: 'Regar' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: new RegExp(`^Z\\d+ ${name}, `) })).toHaveAttribute('aria-pressed', 'true')
+  const tabs = page.getByRole('navigation', { name: 'Principal' }).last()
+  await expect(tabs.getByRole('link')).toHaveText(['Mapa', /^Tarefas/, 'Mais'])
+  await shot(page, 'paint-water-old-link')
+
+  await page.goto('/log')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByText('Toca nas zonas que regaste')).toBeVisible()
+})

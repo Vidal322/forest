@@ -15,7 +15,7 @@ async function drawOutline(page: Page, corners: [number, number][]) {
   for (const [fx, fy] of corners) await tapPhoto(page, fx, fy)
 }
 
-test('the main flows on a phone: field, plot, zone, watering, an offline sowing, a task', async ({ page, context }) => {
+test('the main flows on a phone: field, plot, zone, watering, an offline planting, a task', async ({ page, context }) => {
   test.setTimeout(90_000)
 
   // ── 1. Field setup with a photo ───────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ test('the main flows on a phone: field, plot, zone, watering, an offline sowing,
   await expect(sheet).toContainText('Sem nada')
   await shot(page, 'walkthrough-08-zone-sheet')
 
-  // ── 3. Quick log a watering ───────────────────────────────────────────────────────────────────
+  // ── 3. Log a watering by painting────────────────────────────────────────────────────────────────
   // the sheet's Registar paints the zone; the water tool keeps it
   await sheet.getByRole('button', { name: 'Registar', exact: true }).click()
   await expect(page.getByText('1 zona escolhida')).toBeVisible()
@@ -97,19 +97,22 @@ test('the main flows on a phone: field, plot, zone, watering, an offline sowing,
   await expect(page.getByRole('button', { name: 'Desenhar' })).toBeVisible() // back to the map, no tool
   await shot(page, 'walkthrough-10-logged')
 
-  // ── 4. Offline: log a sowing, it waits on the phone ───────────────────────────────────────────
+  // ── 4. Offline: log a planting by painting, it waits on the phone ─────────────────────────────
   await context.setOffline(true)
-  await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Registar' }).click()
-  await page.getByRole('button', { name: 'Escolher numa lista' }).click()
-  await page.getByRole('checkbox', { name: /Canteiro/ }).check()
-  await page.getByRole('button', { name: 'Sementeira', exact: true }).click()
-  await page.getByLabel(/Quantidade \(covas\)/).fill('120')
-  await page.getByRole('button', { name: 'Guardar sementeira em Canteiro' }).click()
-  // the confirmation sits at the top of the form: it is brought into sight
-  await expect(page.getByText('Guardado neste telemóvel. Vai ser enviado quando houver rede.')).toBeInViewport()
+  await page.getByRole('group', { name: 'Registar o que fizeste' }).getByRole('button', { name: 'Plantar' }).click()
+  await expect(page.getByText('Toca nas zonas onde plantaste')).toBeVisible()
+  await page.getByRole('button', { name: /^Z1 Canteiro, / }).click()
+  await expect(page.getByText('A plantar 1 zona')).toBeVisible()
+  await page.getByRole('button', { name: 'Continuar com 1 zona' }).click()
+  const plantForm = page.getByRole('form', { name: 'Plantar em Canteiro' })
+  await plantForm.getByRole('textbox', { name: 'Árvores em Canteiro' }).fill('12')
+  await shot(page, 'walkthrough-11-offline-planting')
+  await plantForm.getByRole('button', { name: 'Guardar plantação' }).click()
+  await expect(page.getByText(/^Plantação guardada em Canteiro\..*Vai ser enviada quando houver rede\./)).toBeVisible()
+  await expect(plantForm).toBeHidden()
   const waiting = page.getByText('1 alteração guardada neste telemóvel, à espera de rede.')
   await expect(waiting).toBeVisible()
-  await shot(page, 'walkthrough-11-offline-sowing')
+  await shot(page, 'walkthrough-12-offline-planted')
 
   // ── 5. Back online: it syncs ──────────────────────────────────────────────────────────────────
   await context.setOffline(false)
@@ -117,12 +120,12 @@ test('the main flows on a phone: field, plot, zone, watering, an offline sowing,
   await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Mapa' }).click()
   await page.getByRole('button', { name: 'Zonas' }).click()
   await page.locator('#map-zone-list').getByRole('button', { name: /Canteiro/ }).click()
-  await expect(sheet.getByText('Sementeira')).toBeVisible()
+  await expect(sheet).toContainText('Plantação')
   await sheet.getByRole('link', { name: 'Histórico e tarefas' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Canteiro' })).toBeVisible()
-  await expect(page.getByText(/Sementeira · 120 covas/)).toBeVisible()
+  await expect(page.getByText(/Plantação · 12 árvores/)).toBeVisible()
   await expect(page.getByText(/Rega · 40 litros/)).toBeVisible()
-  await shot(page, 'walkthrough-12-synced-history')
+  await shot(page, 'walkthrough-13-synced-history')
 
   // ── 6. Add a task and close it ────────────────────────────────────────────────────────────────
   await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Tarefas' }).click()
@@ -131,19 +134,19 @@ test('the main flows on a phone: field, plot, zone, watering, an offline sowing,
   await page.getByLabel('Onde').selectOption({ label: 'Canteiro (Encosta)' })
   await page.getByRole('button', { name: /Fazer ninhos/ }).click()
   await page.getByRole('button', { name: 'Daqui a uma semana' }).click()
-  await shot(page, 'walkthrough-13-task-form')
+  await shot(page, 'walkthrough-14-task-form')
   await page.getByRole('button', { name: 'Acrescentar tarefa', exact: true }).click()
   await expect(page.getByText('Tarefa acrescentada: “Pôr ninhos”.')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Próximos 7 dias/ })).toBeVisible()
-  await shot(page, 'walkthrough-14-task-added')
+  await shot(page, 'walkthrough-15-task-added')
   await page.getByRole('button', { name: 'Feita: Pôr ninhos' }).click()
   await expect(page.getByRole('button', { name: 'Feita: Pôr ninhos' })).toHaveAttribute('aria-pressed', 'true')
-  await shot(page, 'walkthrough-15-task-done')
+  await shot(page, 'walkthrough-16-task-done')
   // once the page is left and opened again, it is under the closed ones
   await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Mapa' }).click()
   await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Tarefas' }).click()
   await expect(page.getByText('Nada por fazer.')).toBeVisible()
   await page.getByRole('button', { name: 'Mostrar as feitas e as canceladas (1)' }).click()
   await expect(page.getByRole('button', { name: 'Feita: Pôr ninhos' })).toHaveAttribute('aria-pressed', 'true')
-  await shot(page, 'walkthrough-16-task-closed')
+  await shot(page, 'walkthrough-17-task-closed')
 })

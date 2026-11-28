@@ -68,7 +68,6 @@ test('every page passes axe and has 44 px touch targets; the shell uses the new 
 
   const pages: [string, string, string | RegExp][] = [
     ['map', '/', 'Mapa do terreno'],
-    ['log', '/log', 'Registar'],
     ['tasks', '/tasks', 'Tarefas'],
     ['stats', '/stats', 'Estatísticas'],
     ['species', '/species', 'Espécies'],
@@ -99,11 +98,11 @@ test('every page passes axe and has 44 px touch targets; the shell uses the new 
   expect(await page.evaluate(() => document.fonts.check('700 16px "Atkinson Hyperlegible Next"'))).toBe(true)
   expect(await page.evaluate(() => document.fonts.load('italic 700 16px Alegreya').then((faces) => faces.length > 0))).toBe(true)
 
-  // phone tabs: Mapa, Registar (until P4c), Tarefas with the late count, Mais; icons are SVG, no emoji
+  // phone tabs: Mapa, Tarefas with the late count, Mais (logging lives in the map's tools); icons are SVG, no emoji
   const tabs = page.getByRole('navigation', { name: 'Principal' }).last()
-  await expect(tabs.getByRole('link')).toHaveText(['Mapa', 'Registar', /^Tarefas ?\(1 atrasada\)$/, 'Mais'])
+  await expect(tabs.getByRole('link')).toHaveText(['Mapa', /^Tarefas ?\(1 atrasada\)$/, 'Mais'])
   await expect(tabs.getByRole('link', { name: 'Tarefas (1 atrasada)' })).toHaveAttribute('aria-current', 'page')
-  await expect(tabs.locator('svg')).toHaveCount(4)
+  await expect(tabs.locator('svg')).toHaveCount(3)
   // nothing waits to be sent: no sync line
   await expect(page.locator('.sync')).toHaveCount(0)
   await shot(page, 'design-tabs', tabs)

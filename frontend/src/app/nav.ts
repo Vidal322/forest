@@ -12,8 +12,6 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
   { to: '/', label: 'Mapa', icon: 'map', tab: true },
-  // (the Log tab goes once logging lives in the map's tools, P4c)
-  { to: '/log', label: 'Registar', icon: 'log', tab: true },
   { to: '/tasks', label: 'Tarefas', icon: 'tasks', tab: true },
   { to: '/stats', label: 'Estatísticas', icon: 'stats' },
   { to: '/species', label: 'Espécies', icon: 'species' },

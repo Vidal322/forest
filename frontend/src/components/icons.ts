@@ -16,7 +16,6 @@ export const PATHS = {
   other: '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>',
   // navigation
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
-  log: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   tasks: '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/>',
   more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   stats: '<path d="M4 20V11M10 20V5M16 20v-6M3 20h18"/>',

@@ -69,8 +69,6 @@ const SOURCES = Object.fromEntries(
  * the page takes its entries out, and the list ends empty with P6. The shell and the shared components have none.
  */
 const ALLOWED: Record<string, string[]> = {
-  // P4c, the log page goes
-  'src/pages/LogPage.tsx': ['middle dot: ① toca nas zonas · ② toca no que fizeste · ③ Guardar', 'middle dot: ·', 'middle dot: · fecha'],
   // P5, the zone page
   'src/pages/ZonePage.tsx': ['middle dot: ·', 'middle dot: · com'],
   // P6, the other screens

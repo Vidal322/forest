@@ -1,7 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { ErrorPage } from '../pages/ErrorPage'
 import { FieldSetupPage } from '../pages/FieldSetupPage'
-import { LogPage } from '../pages/LogPage'
+import { LogRedirect } from '../pages/LogRedirect'
 import { MapPage } from '../pages/MapPage'
 import { MorePage } from '../pages/MorePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -18,7 +18,7 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <MapPage /> },
-      { path: 'log', element: <LogPage /> },
+      { path: 'log', element: <LogRedirect /> },
       { path: 'species', element: <SpeciesPage /> },
       { path: 'stats', element: <StatsPage /> },
       { path: 'tasks', element: <TasksPage /> },

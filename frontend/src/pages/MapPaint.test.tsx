@@ -259,6 +259,26 @@ describe('painting with the water tool', () => {
     await waitFor(() => expect(router.state.location.search).toBe(''))
     await waitFor(() => expect(blob(/^Z2 Alto/)).toHaveAttribute('aria-pressed', 'true'))
   })
+
+  it('an old /log?zone= link opens the water tool with those zones painted', async () => {
+    paintApi()
+    const { router } = renderApp(`/log?zone=${testZone.id}&zone=${alto.id}`)
+    expect(await screen.findByText('A regar 2 zonas')).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    await waitFor(() => expect(blob(/^Z1 Clareira/)).toHaveAttribute('aria-pressed', 'true'))
+    expect(blob(/^Z2 Alto/)).toHaveAttribute('aria-pressed', 'true')
+    expect(tool('Regar')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a plain /log opens the water tool with nothing painted yet', async () => {
+    paintApi()
+    const { router } = renderApp('/log')
+    expect(await screen.findByText('Toca nas zonas que regaste')).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(tool('Regar')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('link', { name: 'Registar' })).not.toBeInTheDocument()
+  })
 })
 
 const sobreiro: Species = { id: '50000000-0000-4000-8000-000000000001', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: null, updated_at: 'x' }

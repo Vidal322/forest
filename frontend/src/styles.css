@@ -365,9 +365,7 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .map-corner.is-selected i { background: #ff5b4a; border-color: #fff; width: 20px; height: 20px; margin: -10px 0 0 -10px; }
 .map-overlay--toast { bottom: calc(var(--dock-h, 132px) + 12px); left: 50%; transform: translateX(-50%); width: min(92%, 420px); text-align: center; pointer-events: none; }
 
-/* ---------- quick log ---------- */
-.log__map { height: min(40vh, 420px); height: min(40dvh, 420px); }
-.log__count { font-weight: 700; }
+/* ---------- form bits: chips, links as buttons, per-zone rows ---------- */
 .chip {
   font: inherit; font-size: 0.95rem; min-height: 44px; padding: 0.3rem 0.85rem; border-radius: var(--r-control); cursor: pointer;
   display: inline-flex; align-items: center; gap: 0.35rem;
@@ -377,45 +375,15 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .btn-link { font: inherit; background: none; border: 0; color: var(--pine); font-weight: 700; cursor: pointer; min-height: 44px; padding: 0 0.25rem; text-decoration: underline; }
 .btn-big { min-height: 56px; font-size: 1.1rem; }
 .btn-block { width: 100%; }
-.actions3 { border: 0; padding: 0; margin: 1rem 0 0.25rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
-.act {
-  min-height: 76px; border-radius: var(--r-button); border: 2px solid var(--divider); background: #fff; color: var(--ink);
-  font: inherit; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; cursor: pointer;
-}
-.act__icon { color: var(--c); }
-.act--watering { --c: var(--water); } .act--sowing { --c: var(--ochre); } .act--planting { --c: var(--pine); }
-.act--fertilizing { --c: var(--rust-dark); } .act--other { --c: var(--ink-tint); }
-.act { border-color: var(--c); }
-.act.is-on { background: var(--c); color: #fff; outline: 3px solid var(--c); outline-offset: 2px; }
-.act.is-on .act__icon { color: #fff; }
-.log__when, .log__qty, .log__species, .log__notes { margin-top: 0.75rem; }
 .log__date { width: auto; flex: 1; min-width: 9rem; }
 .unit-select { width: auto; }
 .per-zone { display: grid; gap: 0.4rem; }
 .per-zone__row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.25rem 0; font-weight: 400; }
 .per-zone__row input { max-width: 7rem; }
 .per-zone__row label { margin: 0; font-weight: 400; }
-.log__species { border: 0; padding: 0; }
-.log__species legend { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.35rem; padding: 0; }
-.zone-checks { border: 1px solid var(--divider); border-radius: var(--radius); padding: 0.5rem; margin: 0.5rem 0 0; max-height: 40vh; overflow-y: auto; background: var(--sheet); }
 .zone-check { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; margin: 0; font-weight: 400; }
 .zone-check span:first-of-type { flex: 1; }
 .zone-check input { width: 22px; height: 22px; }
-
-.save-bar {
-  position: sticky; bottom: 0; z-index: 5; margin: 1rem -1rem -2rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom));
-  background: var(--page); border-top: 1px solid var(--divider);
-}
-.save-bar .form__error { margin: 0 0 0.5rem; background: var(--tint-rust); padding: 0.4rem 0.6rem; border-radius: var(--r-control); }
-.log__when { border: 0; padding: 0; }
-.log__tasks { margin-top: 0.75rem; }
-.log__tasks legend { font-size: 0.9rem; font-weight: 700; padding: 0 0.25rem; }
-.log__when legend { padding: 0; }
-/* short phones: the three action buttons must show above the Save bar without scrolling */
-@media (max-height: 740px) { .log__map { height: 30vh; height: 30dvh; } }
-.log__select { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0.4rem -1rem 0; padding: 0 1rem; }
-.log__select .chip { flex: none; }
-.log__count { display: block; margin-top: 0.4rem; }
 
 /* ---------- tasks ---------- */
 /* plot filter: one row of chips, scrolled sideways when the names don't fit */

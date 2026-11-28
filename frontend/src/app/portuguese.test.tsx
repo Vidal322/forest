@@ -215,15 +215,15 @@ describe('every page is in Portuguese', () => {
     expect(englishOn('welcome')).toEqual([])
   })
 
-  it('logging, with a kind chosen', async () => {
+  it('logging by painting: the water tool, and the second step of a planting', async () => {
     api()
-    renderApp('/log')
-    await click(/^Todas as zonas por regar/)
-    await click(/Sementeira/)
-    await click(/^Mais…/)
-    await click('Escolher numa lista')
-    await screen.findByText('Também ficou feito')
-    expect(englishOn('log page')).toEqual([])
+    renderApp(`/log?zone=${dry.id}`)
+    await screen.findByText('A regar 1 zona')
+    await click('Escolher da lista')
+    expect(englishOn('water tool')).toEqual([])
+    await click('Plantar')
+    await click(/^Continuar com 1 zona/)
+    expect(englishOn('planting step')).toEqual([])
   })
 
   it('tasks, with the form open', async () => {
