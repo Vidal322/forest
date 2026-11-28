@@ -212,6 +212,10 @@ input[aria-invalid='true'] { border: 2px solid var(--rust); }
 /* Bigger zoom buttons: this is used with a thumb, outdoors. */
 .fieldmap .leaflet-touch .leaflet-bar a,
 .fieldmap .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 22px; }
+/* the zoom buttons as our controls: a border, no shadow (leaflet.css has both) */
+.fieldmap .leaflet-touch .leaflet-bar, .fieldmap .leaflet-bar { box-shadow: none; }
+.fieldmap .leaflet-touch .leaflet-bar, .fieldmap .leaflet-bar { border: 1.5px solid var(--border); border-radius: var(--r-control); overflow: hidden; }
+.fieldmap .leaflet-bar a { color: var(--ink); border-bottom-color: var(--divider); }
 /* Keep the controls clear of a notch in landscape. */
 .fieldmap .leaflet-left .leaflet-control { margin-left: max(10px, env(safe-area-inset-left)); }
 /* on phones the bottom tabs already keep clear of the home indicator */
@@ -334,8 +338,10 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
   background: var(--pine); color: #fff; font: inherit; font-weight: 700;
 }
 .menu-sheet ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-/* one flowing line of text (as flex items, a long hint split the label into columns) */
-.menu-sheet li > button { width: 100%; display: block; text-align: left; min-height: 52px; }
+/* the icon, then the label and its hint as one block of text */
+.menu-sheet li > button { width: 100%; justify-content: flex-start; align-items: flex-start; gap: 0.6rem; text-align: left; min-height: 52px; padding-top: 0.7rem; padding-bottom: 0.7rem; }
+.menu-sheet li > button .icon { margin-top: 0.1rem; }
+.menu-sheet__hint { display: block; font-size: 0.875rem; font-weight: 400; color: var(--ink-2); }
 .status-badge {
   display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.6rem 0.15rem 0.45rem;
   border-radius: var(--r-control); background: #fff; border: 1px solid var(--border); font-size: 0.85rem; font-weight: 700; color: var(--ink);
@@ -489,15 +495,32 @@ h1.zone-page__name { font-size: 36px; font-weight: 700; line-height: 1.05; margi
 .history__what .place { font-size: 1.07em; }
 .history__notes { display: block; margin-top: 2px; font-size: 14px; color: var(--ink-2); }
 .history__edit { padding: 4px 0; }
+a.history__item { text-decoration: none; }
+
+/* a page about one place (a plot): its name in Alegreya italic, the facts under it */
+h1.page-place { font-size: 2.25rem; font-weight: 700; line-height: 1.05; margin: 0.25rem 0 0.25rem; overflow-wrap: anywhere; }
+.page-notes { margin: 0.25rem 0; color: var(--ink-tint); white-space: pre-line; }
+.page-head { display: flex; align-items: center; gap: 8px; }
+.page-head .btn-link { margin-left: auto; text-decoration: none; }
+/* a page of several forms (field setup): parts split by a line, not boxes one under the other */
+.page--parts .card { border: 0; border-top: 1px solid var(--divider); border-radius: 0; padding: 1rem 0 1.25rem; margin: 0.5rem 0 0; }
+.page--parts .card .card { border-top: 0; padding-top: 0; }
+/* "Passo 1 de 2" over a step's title */
+.step { display: block; font-size: 0.9rem; font-weight: 500; color: var(--ink-2); }
 
 /* ---------- stats ---------- */
-.stats { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(130px, 45%), 1fr)); margin: 0.5rem 0; }
-.stat { background: #fff; border: 1px solid var(--divider); border-radius: var(--radius); padding: 0.6rem 0.7rem; display: flex; flex-direction: column; }
-.stat b { font-size: 1.45rem; line-height: 1.2; }
-.stat span { font-size: 0.85rem; color: var(--ink-2); }
-.stat--warn { border: 2px solid var(--paint-dry); }
-.stat--warn b { color: var(--rust); }
-.stats--totals { margin-bottom: 1rem; }
+/* the page in parts split by a line (not boxes in boxes): the whole field, the dates, then each plot */
+.stats-part { border-top: 1px solid var(--divider); padding: 1rem 0 0.5rem; margin-top: 0.75rem; }
+.stats-part h2 { margin: 0 0 0.25rem; }
+.stats-part__link { color: var(--ink); text-decoration: none; }
+.stats-part__link .place { font-size: 1.3em; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; }
+/* numbers with what they count, two to a row on a phone: the number big, its words under it */
+.figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; margin: 0.5rem 0; }
+@media (min-width: 641px) { .figures { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.figure { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 0.45rem 0; border-bottom: 1px solid var(--divider); min-width: 0; }
+.figure dt { font-size: 0.9rem; color: var(--ink-2); }
+.figure dd { margin: 0; font-size: 1.45rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.figure--warn dd { color: var(--rust); }
 .stats__h { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
 .meter { height: 14px; border-radius: 7px; background: var(--divider); border: 1px solid var(--divider); overflow: hidden; }
 .meter > i { display: block; height: 100%; background: var(--paint-watered); }
@@ -519,6 +542,7 @@ table.trees.planted th, table.trees.planted td { padding: 0.55rem 0.5rem; }
 table.trees.planted td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.trees.planted thead th:not(:first-child) { text-align: right; }
 table.trees.planted tbody th { font-size: 0.95rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+table.trees.planted tbody th.place { font-size: 1.05rem; }
 .planted__sci { display: block; font-size: 0.8rem; font-weight: 400; color: var(--ink-2); }
 .is-stale { opacity: 0.55; transition: opacity 0.2s; }
 

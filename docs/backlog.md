@@ -412,7 +412,7 @@ Acceptance:
 - Unit tests for the paint state (add, remove, take the last off, cancel, switch tools); the anti-AI checklist passes.
 
 ### P4b · Log by painting: plant, sow, fertilise, other
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (paint tools, second step)
 Area: redesign, log, map
 Acceptance:
@@ -456,7 +456,7 @@ Acceptance:
   Clareira): make the order of zones in QuickLogForm stable, or the test's sort.
 
 ### P5 · Zone page
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (zone page, ZoneTrees, the zone's history list)
 Area: redesign, zone-page
 Acceptance:
@@ -471,7 +471,7 @@ Acceptance:
 - Zone notes, kind (caminho) and "Editar contorno" stay. The anti-AI checklist passes; its allow-list entries go.
 
 ### P6 · The other screens in the new style
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (tasks, species, stats, plot page, field setup, draw zone, more)
 Area: redesign, styles
 Acceptance:

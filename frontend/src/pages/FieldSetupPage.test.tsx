@@ -59,7 +59,7 @@ describe('first run', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Criar o terreno' }))
 
     expect(await screen.findByText('Terreno criado. Agora marca a escala.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '2 · Marcar a escala' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Passo 2 de 2 Marcar a escala' })).toBeInTheDocument()
     const post = api.fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
     const body = post[1]!.body as FormData
     expect(body.get('name')).toBe('Quinta')
@@ -102,7 +102,7 @@ describe('scale', () => {
     renderApp('/field')
     const metres = await screen.findByLabelText('Comprimento real da linha A–B')
     // default line: across the middle third of a 1000 px photo
-    expect(screen.getByText(/Linha: 334 px/)).toBeInTheDocument()
+    expect(screen.getByText(/Linha de 334 px/)).toBeInTheDocument()
     await userEvent.type(metres, '100')
     // never calibrated: the made-up line must be placed first
     await userEvent.click(screen.getByRole('button', { name: 'Guardar a escala' }))
@@ -112,7 +112,7 @@ describe('scale', () => {
     const bx = screen.getByLabelText('B x')
     await userEvent.clear(bx)
     await userEvent.type(bx, '633')
-    expect(screen.getByText(/Linha: 300 px/)).toBeInTheDocument()
+    expect(screen.getByText(/Linha de 300 px, por isso 1 px ≈ 0,33 m/)).toBeInTheDocument()
     expect(screen.getByText(/1 px ≈ 0,33 m/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Guardar a escala' }))
 
@@ -187,7 +187,7 @@ describe('details and offline', () => {
     await userEvent.type(await screen.findByLabelText('Nome do terreno'), 'Quinta')
     await userEvent.upload(screen.getByLabelText(/escolher a fotografia do terreno/i), new File(['x'], 'f.png', { type: 'image/png' }))
     await userEvent.click(screen.getByRole('button', { name: 'Criar o terreno' }))
-    expect(await screen.findByRole('heading', { name: '2 · Marcar a escala' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Passo 2 de 2 Marcar a escala' })).toBeInTheDocument()
   })
 
   it('saves name and watering interval, keeping the scale', async () => {

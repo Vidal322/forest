@@ -76,6 +76,7 @@ test('the main flows on a phone: field, plot, zone, watering, an offline plantin
   await page.getByRole('button', { name: 'Seguinte' }).click()
   await expect(page.getByRole('heading', { name: 'Zona nova em Encosta' })).toBeVisible()
   await page.getByLabel('Nome').fill('Canteiro')
+  await shot(page, 'walkthrough-07b-zone-details')
   await page.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(page.getByText('Canteiro acrescentada.')).toBeVisible()
   // the new zone's sheet opens: logging there is one tap away

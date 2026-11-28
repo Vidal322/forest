@@ -153,13 +153,13 @@ export function SpeciesPage() {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** "2 zonas · 120 árvores vivas · semeada a 28 set · plantada a 3 out", or "Ainda não foi usada". */
+/** "2 zonas, 120 árvores vivas, semeada a 28 set, plantada a 3 out", or "Ainda não foi usada". */
 function usage(st: SpeciesStats | undefined): string {
   if (!st || (st.zone_count === 0 && st.alive_tree_count === 0 && !st.last_sown_on && !st.last_planted_on)) return 'Ainda não foi usada'
   const parts = [plural(st.zone_count, 'zona', 'zonas'), plural(st.alive_tree_count, 'árvore viva', 'árvores vivas')]
   if (st.last_sown_on) parts.push(`semeada a ${formatDay(st.last_sown_on)}`)
   if (st.last_planted_on) parts.push(`plantada a ${formatDay(st.last_planted_on)}`)
-  return parts.join(' · ')
+  return parts.join(', ')
 }
 
 /** Lower-case, no accents: "Castanheiro" matches "castanhéiro". */

@@ -34,7 +34,7 @@ describe('StatsPage', () => {
     fakeApi({ 'GET /api/plot-stats': () => ({ status: 200, body: [p1, { ...p1, plot_id: 'p2', name: 'Plot 2', area_ha: null }] }) })
     renderApp('/stats')
     const card = await screen.findByRole('region', { name: 'Plot 1' })
-    expect(card).toHaveTextContent('6,14 ha medidos · 6,20 ha no mapa antigo (-1 %)')
+    expect(card).toHaveTextContent('6,14 ha medidos, 6,20 ha no mapa antigo (-1 %)')
     expect(within(card).getByText('240')).toBeInTheDocument()
     expect(card).toHaveTextContent('Última rega: nunca')
     expect(screen.getByText(/As áreas aparecem quando a escala estiver marcada/)).toBeInTheDocument()

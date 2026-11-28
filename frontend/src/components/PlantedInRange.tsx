@@ -45,7 +45,7 @@ export function PlantedInRange({ today }: { today: string }) {
   const stale = shown !== null && (shown.from !== from || shown.to !== to)
 
   return (
-    <section className="card" aria-labelledby={`${ids}h`}>
+    <section className="stats-part" aria-labelledby={`${ids}h`}>
       <h2 id={`${ids}h`}>Semeado e plantado entre datas</h2>
       <fieldset className="range-presets">
         <legend className="visually-hidden">Intervalos rápidos</legend>
@@ -102,7 +102,7 @@ export function PlantedInRange({ today }: { today: string }) {
         <div aria-busy={stale} className={stale ? 'is-stale' : undefined}>
           <p className="muted small" aria-live="polite">
             De {formatDay(shown.from, today)} a {formatDay(shown.to, today)}, os dois dias incluídos
-            {stale ? ' · a atualizar…' : ''}
+            {stale ? ', a atualizar…' : '.'}
           </p>
           <PlotTable stats={shown} />
           <SpeciesTable stats={shown} />
@@ -129,7 +129,9 @@ function PlotTable({ stats }: { stats: PlantedStats }) {
       <tbody>
         {stats.plots.map((p) => (
           <tr key={p.plot_id}>
-            <th scope="row">{p.name}</th>
+            <th scope="row" className="place">
+              {p.name}
+            </th>
             <td>{n(p.holes_sown)}</td>
             <td>{n(p.trees_planted)}</td>
           </tr>

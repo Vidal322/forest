@@ -33,7 +33,7 @@ export function FieldSetupPage() {
   const offline = field.isPending && field.fetchStatus === 'paused'
 
   return (
-    <div className="page">
+    <div className="page page--parts">
       <h1>Configurar o terreno</h1>
       <Flash flash={flash} />
       {offline && <p className="note">Sem rede. Para configurar o terreno é preciso rede.</p>}
@@ -75,7 +75,9 @@ function CreateFieldForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form className="card" onSubmit={submit} noValidate aria-labelledby={ids.title}>
-      <h2 id={ids.title}>1 · O teu terreno e a fotografia</h2>
+      <h2 id={ids.title}>
+        <span className="step">Passo 1 de 2</span> O teu terreno e a fotografia
+      </h2>
       <p className="muted">
         Uma captura de ecrã de satélite ou uma fotografia de drone, cortada à volta do teu terreno. Tudo o que
         desenhares depois fica por cima desta imagem.
@@ -260,7 +262,9 @@ function ScaleForm({ field, flash }: { field: Field; flash: FlashState }) {
 
   return (
     <form className="card" onSubmit={submit} noValidate aria-labelledby={ids.title}>
-      <h2 id={ids.title}>2 · Marcar a escala</h2>
+      <h2 id={ids.title}>
+        <span className="step">Passo 2 de 2</span> Marcar a escala
+      </h2>
       <p className="muted">
         Arrasta as pegas <b>A</b> e <b>B</b> para as pontas de uma coisa cujo comprimento conheças (um caminho, um muro
         ou a própria barra de escala do mapa) e depois escreve esse comprimento. Aproxima o mapa para acertar bem.
@@ -310,7 +314,7 @@ function ScaleForm({ field, flash }: { field: Field; flash: FlashState }) {
         <span>metros</span>
       </div>
       <p className="muted small">
-        Linha: {Math.round(units)} px{preview ? ` → ${formatScale(preview)}` : ''}
+        Linha de {Math.round(units)} px{preview ? `, por isso ${formatScale(preview)}` : ''}
       </p>
       {/* announced only after a drag ends, not on every movement */}
       <p className="visually-hidden" aria-live="polite">

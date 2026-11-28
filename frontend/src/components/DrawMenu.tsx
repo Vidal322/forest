@@ -24,18 +24,27 @@ export function DrawMenu({ plots, onPick, onClose }: { plots: Plot[]; onPick: (d
       <ul>
         <li>
           <button ref={first} type="button" className="btn" onClick={() => onPick(newDraft('zone'))} disabled={plots.length === 0}>
-            <Icon name="zone" /> Uma zona <span className="muted small">— uma área que semeias, plantas ou regas, dentro de uma parcela</span>
+            <Icon name="zone" />
+            <span>
+              Uma zona <span className="menu-sheet__hint">Uma área que semeias, plantas ou regas, dentro de uma parcela</span>
+            </span>
           </button>
         </li>
         <li>
           <button type="button" className="btn" onClick={() => onPick(newDraft('plot'))}>
-            <Icon name="plot" /> Uma parcela <span className="muted small">— uma parte do terreno com nome</span>
+            <Icon name="plot" />
+            <span>
+              Uma parcela <span className="menu-sheet__hint">Uma parte do terreno com nome</span>
+            </span>
           </button>
         </li>
         {plots.map((p) => (
           <li key={p.id}>
             <button type="button" className="btn" onClick={() => onPick(editDraft('plot', p))}>
-              <Icon name="edit" /> Editar {p.name}
+              <Icon name="edit" />
+              <span>
+                Editar <span className="place">{p.name}</span>
+              </span>
             </button>
           </li>
         ))}

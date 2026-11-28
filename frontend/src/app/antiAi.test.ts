@@ -65,17 +65,10 @@ const SOURCES = Object.fromEntries(
 )
 
 /**
- * Pages not restyled yet (P3–P6 restyle them). Each entry is one text the rules catch today; the item that restyles
- * the page takes its entries out, and the list ends empty with P6. The shell and the shared components have none.
+ * Texts allowed to break a rule, per file. Empty since P6 restyled the last pages: keep it that way (an entry is a
+ * page not in the new look yet).
  */
-const ALLOWED: Record<string, string[]> = {
-  // P6, the other screens
-  'src/components/PlantedInRange.tsx': ['middle dot: · a atualizar…'],
-  'src/pages/FieldSetupPage.tsx': ['middle dot: 1 · O teu terreno e a fotografia', 'middle dot: 2 · Marcar a escala', 'arrow: →'],
-  'src/pages/PlotPage.tsx': ['middle dot: ·'],
-  'src/pages/SpeciesPage.tsx': ['middle dot: ·'],
-  'src/pages/StatsPage.tsx': ['middle dot: · a atualizar…', 'middle dot: ·'],
-}
+const ALLOWED: Record<string, string[]> = {}
 
 function findings(): Record<string, string[]> {
   const found: Record<string, string[]> = {}

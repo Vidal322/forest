@@ -257,7 +257,7 @@ describe('every page is in Portuguese', () => {
     api()
     renderApp(`/plots/${plot.id}`)
     await screen.findByRole('heading', { name: 'Parcela 1', level: 1 })
-    await screen.findByText(/Sementeira · 1280 covas/)
+    await screen.findByRole('link', { name: /Sementeira em .*1280 covas/ })
     expect(englishOn('plot page')).toEqual([])
   })
 
@@ -271,7 +271,7 @@ describe('every page is in Portuguese', () => {
   it('species, with the form open', async () => {
     api()
     renderApp('/species')
-    await screen.findByText(/2 zonas · 29 árvores vivas/)
+    await screen.findByText(/2 zonas, 29 árvores vivas/)
     expect(englishOn('species page')).toEqual([])
     await click('Editar Quercus suber')
     await click('Apagar')

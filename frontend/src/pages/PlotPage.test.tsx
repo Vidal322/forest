@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Activity } from '../api/activities'
 import type { Plot, Zone } from '../api/plots'
 import type { Task } from '../api/tasks'
-import { addDays, fieldToday } from '../domain/dates'
+import { addDays, fieldToday, formatDay } from '../domain/dates'
 import { fakeApi } from '../test/fakeApi'
 import { testPlot, testZone } from '../test/fixtures'
 import { renderApp } from '../test/render'
@@ -77,13 +77,15 @@ describe('PlotPage', () => {
     plotApi()
     renderApp(`/plots/${testPlot.id}`)
     expect(await screen.findByRole('heading', { name: 'Plot 1', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText(/3,69 ha · 6,20 ha no mapa antigo · 2 zonas/)).toBeInTheDocument()
+    expect(screen.getByText('3,69 ha, 6,20 ha no mapa antigo, 2 zonas')).toBeInTheDocument()
+    // the plot's name in Alegreya italic, as every place name
+    expect(screen.getByRole('heading', { name: 'Plot 1', level: 1 })).toHaveClass('place')
     const zones = within(await screen.findByRole('region', { name: 'Zonas' }))
     const links = await zones.findAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual([expect.stringMatching(/^Z1 Clareira/), expect.stringMatching(/^Z2 Ribeira · 1 tarefa por fazer/)])
+    expect(links.map((l) => l.textContent)).toEqual([expect.stringMatching(/^Z1 Clareira/), expect.stringMatching(/^Z2 Ribeira, 1 tarefa por fazer/)])
     expect(links[0]).toHaveAttribute('href', `/zones/${testZone.id}`)
     expect(zones.queryByText(/Longe/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Estatísticas de Plot 1/ })).toHaveAttribute('href', `/stats#plot-${testPlot.id}`)
+    expect(screen.getByRole('link', { name: 'Estatísticas desta parcela' })).toHaveAttribute('href', `/stats#plot-${testPlot.id}`)
   })
 
   it('lists the open tasks of the plot and its zones, and ticks one done', async () => {
@@ -110,9 +112,9 @@ describe('PlotPage', () => {
     const recent = within(await screen.findByRole('region', { name: 'Últimos registos' }))
     const links = await recent.findAllByRole('link')
     expect(links).toHaveLength(1)
-    expect(links[0]).toHaveTextContent('Rega · 150 litros')
-    expect(links[0]).toHaveTextContent('ontem')
-    expect(links[0]).toHaveTextContent('Ribeira e Clareira')
+    expect(links[0]).toHaveTextContent(formatDay(addDays(today, -1), today))
+    expect(links[0]).toHaveTextContent('Rega em Ribeira e Clareira, 150 litros')
+    expect(within(links[0]!).getByText('Ribeira')).toHaveClass('place')
     expect(links[0]).toHaveAttribute('href', `/zones/${ribeira.id}#entry-50000000-0000-4000-8000-000000000001`)
   })
 
@@ -125,8 +127,7 @@ describe('PlotPage', () => {
     renderApp(`/plots/${testPlot.id}`)
     const recent = within(await screen.findByRole('region', { name: 'Últimos registos' }))
     const link = await recent.findByRole('link')
-    expect(link).toHaveTextContent('Sementeira · 80 covas')
-    expect(link).toHaveTextContent('Clareira')
+    expect(link).toHaveTextContent('Sementeira em Clareira, 80 covas')
     expect(api.calls.some((c) => c.path.startsWith(`/api/activities?plot_id=${testPlot.id}&`))).toBe(true)
   })
 

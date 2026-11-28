@@ -1,9 +1,33 @@
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ACTIVITY } from '../api/activities'
+import { zoneName, type Plot, type Zone } from '../api/plots'
 import { dueLabel, isOpen, TASK_KIND, type ResolvedLink, type Task } from '../api/tasks'
 import { fieldToday, whenDay } from '../domain/dates'
 import type { Toast } from '../hooks/useTaskToggle'
 import { Icon } from './Icon'
+import { ZoneCode } from './ZoneCode'
+
+/** Where a task is: "Z3 <i>Clareira</i>, <i>Parcela 1</i>" or "<i>Parcela 2</i>" (place names in Alegreya italic). */
+export function TaskPlace({ task, plots, zones }: { task: Pick<Task, 'zone_id' | 'plot_id'>; plots: Plot[]; zones: Zone[] }) {
+  if (task.zone_id) {
+    const z = zones.find((x) => x.id === task.zone_id)
+    if (!z) return <>Uma zona apagada</>
+    const p = plots.find((x) => x.id === z.plot_id)
+    return (
+      <>
+        <ZoneCode zone={z} /> <span className="place">{zoneName(z)}</span>
+        {p && (
+          <>
+            , <span className="place">{p.name}</span>
+          </>
+        )}
+      </>
+    )
+  }
+  const p = plots.find((x) => x.id === task.plot_id)
+  return p ? <span className="place">{p.name}</span> : <>Uma parcela apagada</>
+}
 
 /** The short message with an optional Undo, shown above the lists. */
 export function ToastLine({ toast, onUndo }: { toast: Toast | null; onUndo: () => void }) {
@@ -33,7 +57,7 @@ export function TaskRow({
   onToggle,
 }: {
   task: Task
-  place?: string
+  place?: ReactNode
   today: string
   /** the log entry that closed it, if any (see `resolvedLink`) */
   resolvedBy?: ResolvedLink
@@ -59,7 +83,12 @@ export function TaskRow({
           task.status === 'cancelled' ? 'cancelada' : null,
         ]
           .filter(Boolean)
-          .join(', ')}
+          .map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && ', '}
+              {part}
+            </Fragment>
+          ))}
       </span>
     </>
   )

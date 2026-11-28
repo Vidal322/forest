@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activities as activitiesApi } from '../api/activities'
 import { friendlyError } from '../api/errors'
 import { plots as plotsApi, zones as zonesApi } from '../api/plots'
-import { isOpen, resolvedLink, taskPlace, taskPlotId, tasks as tasksApi, type Task } from '../api/tasks'
+import { isOpen, resolvedLink, taskPlotId, tasks as tasksApi, type Task } from '../api/tasks'
 import { useRemembered } from '../app/remembered'
 import { TaskForm } from '../components/TaskForm'
-import { TaskRow, ToastLine } from '../components/TaskRow'
+import { TaskPlace, TaskRow, ToastLine } from '../components/TaskRow'
 import { daysBetween } from '../domain/dates'
 import { useFieldToday } from '../hooks/useFieldToday'
 import { useTaskToggle, type Toast } from '../hooks/useTaskToggle'
@@ -92,7 +92,7 @@ export function TasksPage() {
   const offline = list.isPending && list.fetchStatus === 'paused'
   const rowProps = (t: Task) => ({
     task: t,
-    place: taskPlace(t, p, z),
+    place: <TaskPlace task={t} plots={p} zones={z} />,
     today,
     resolvedBy: resolvedLink(t, entries.data ?? [], z, today),
     onEdit: () => edit(t),
@@ -143,7 +143,7 @@ export function TasksPage() {
                 aria-pressed={plotFilter === x.id}
                 onClick={() => setPlotChoice(x.id)}
               >
-                {x.name} ({openByPlot.get(x.id) ?? 0})
+                <span className="place">{x.name}</span> ({openByPlot.get(x.id) ?? 0})
               </button>
             ))}
           </div>
@@ -184,7 +184,15 @@ export function TasksPage() {
         groups.length === 0 &&
         editing === null && (
           <div className="empty">
-            <p>Nada por fazer{filterName ? ` em ${filterName}` : ''}.</p>
+            <p>
+              Nada por fazer
+              {filterName && (
+                <>
+                  {' '}em <span className="place">{filterName}</span>
+                </>
+              )}
+              .
+            </p>
             {elsewhere > 0 ? (
               <>
                 <p className="muted">

@@ -544,7 +544,9 @@ describe('drawing', () => {
     ]) {
       fireEvent.click(mapEl, { clientX: x, clientY: y })
     }
-    expect(await screen.findByText(/Em Plot 1/)).toBeInTheDocument()
+    const hint = await screen.findByText((_, el) => el?.tagName === 'P' && /^Em Plot 1\./.test(el.textContent ?? ''))
+    // the plot's name in Alegreya italic
+    expect(within(hint).getByText('Plot 1')).toHaveClass('place')
     await userEvent.click(screen.getByRole('button', { name: 'Seguinte' }))
     await userEvent.type(screen.getByLabelText(/Nome/), 'Nova')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))

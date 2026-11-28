@@ -51,19 +51,22 @@ export function StatsPage() {
       {stats.data && (
         <p className="muted small" aria-live="polite">
           Atualizado {relativeTime(stats.dataUpdatedAt)}
-          {stats.isFetching ? ' · a atualizar…' : ''}
+          {stats.isFetching ? ', a atualizar…' : '.'}
           {pending > 0
-            ? ` · ${pending === 1 ? '1 alteração ainda não enviada, não contada aqui' : `${pending} alterações ainda não enviadas, não contadas aqui`}`
+            ? ` ${pending === 1 ? '1 alteração ainda não enviada, não contada aqui.' : `${pending} alterações ainda não enviadas, não contadas aqui.`}`
             : ''}
         </p>
       )}
       {stats.data && stats.data.length > 1 && (
-        <div className="stats stats--totals" aria-label="Terreno todo">
-          <Stat label="Área do terreno" value={totals.area > 0 ? formatHa(totals.area) : '—'} />
-          <Stat label="Covas semeadas" value={n(totals.holes)} />
-          <Stat label="Árvores plantadas" value={n(totals.trees)} />
-          <Stat label="Zonas por regar" value={n(totals.dry)} warn={totals.dry > 0} />
-        </div>
+        <section className="stats-part" aria-labelledby="stats-all">
+          <h2 id="stats-all">Terreno todo</h2>
+          <dl className="figures">
+            <Stat label="área" value={totals.area > 0 ? formatHa(totals.area) : 'por medir'} />
+            <Stat label="covas semeadas" value={n(totals.holes)} />
+            <Stat label="árvores plantadas" value={n(totals.trees)} />
+            <Stat label="zonas por regar" value={n(totals.dry)} warn={totals.dry > 0} />
+          </dl>
+        </section>
       )}
       {stats.data && stats.data.length > 0 && <PlantedInRange today={today} />}
       {stats.data?.map((p) => <PlotCard key={p.plot_id} p={p} today={today} />)}
@@ -76,11 +79,12 @@ export function StatsPage() {
   )
 }
 
+/** One number and what it counts ("240 covas semeadas"); a rust number when something needs doing. */
 function Stat({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
   return (
-    <div className={`stat${warn ? ' stat--warn' : ''}`}>
-      <b>{value}</b>
-      <span>{label}</span>
+    <div className={`figure${warn ? ' figure--warn' : ''}`}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   )
 }
@@ -88,18 +92,18 @@ function Stat({ label, value, warn = false }: { label: string; value: string; wa
 function PlotCard({ p, today }: { p: PlotStats; today: string }) {
   const diff = p.area_ha !== null && p.declared_area_ha ? ((p.area_ha - p.declared_area_ha) / p.declared_area_ha) * 100 : null
   return (
-    <section className="card" aria-labelledby={`plot-${p.plot_id}`}>
+    <section className="stats-part" aria-labelledby={`plot-${p.plot_id}`}>
       <h2 id={`plot-${p.plot_id}`}>
-        <Link className="link-tap" to={`/plots/${p.plot_id}`}>
-          {p.name} <Icon name="next" size={18} />
+        <Link className="link-tap stats-part__link" to={`/plots/${p.plot_id}`}>
+          <span className="place">{p.name}</span> <Icon name="next" size={18} />
         </Link>
       </h2>
       <p className="muted">
         {p.area_ha !== null ? `${formatHa(p.area_ha)} medidos` : 'Área ainda por medir'}
-        {p.declared_area_ha !== null && ` · ${formatHa(p.declared_area_ha)} no mapa antigo`}
+        {p.declared_area_ha !== null && `, ${formatHa(p.declared_area_ha)} no mapa antigo`}
         {diff !== null && ` (${diff >= 0 ? '+' : ''}${diff.toFixed(0)} %)`}
       </p>
-      <div className="stats">
+      <dl className="figures">
         <Stat label={p.zone_count === 1 ? 'zona' : 'zonas'} value={n(p.zone_count)} />
         <Stat label="por regar agora" value={n(p.zones_need_water)} warn={p.zones_need_water > 0} />
         <Stat label="covas semeadas" value={n(p.holes_sown)} />
@@ -109,7 +113,7 @@ function PlotCard({ p, today }: { p: PlotStats; today: string }) {
         {p.litres_watered > 0 && <Stat label="litros de rega" value={n(p.litres_watered)} />}
         {(p.tree_count > 0 || p.dead_tree_count > 0) && <Stat label="árvores vivas / mortas" value={`${n(p.tree_count)} / ${n(p.dead_tree_count)}`} />}
         <Stat label="tarefas por fazer" value={n(p.open_task_count)} />
-      </div>
+      </dl>
       <p className="muted small">
         Última rega: {p.last_watered_on ? relativeDay(p.last_watered_on, today) : 'nunca'}
       </p>

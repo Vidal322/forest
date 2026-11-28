@@ -474,3 +474,9 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
 - Review: no blocking findings. Minor, left as is: a band above the photo is still visible (smaller, from the 150 px top room); every end of a painting refits, which drops a pan or zoom made while painting on wide screens; no test for the offline undo.
 - Browser check: e2e 22 of 22 passed; paint-water-saved.png read at Pixel 7 size.
 - Follow-ups: P4e (flaky kg test) still open.
+
+## 2026-11-28 · P6 The other screens in the new style — merged
+- Change: tasks, plot page, stats, species, field setup, More and the draw menu now use the Pintar look. Place names are Alegreya italic wherever a zone or plot is named (new `TaskPlace`). The plot page has a large title, facts joined by commas and a text link "Acrescentar tarefa". Stats are lists split by lines (tables stay tables). Zoom buttons lose their shadow. The anti-AI allow-list is empty. No feature removed. P4b and P5 marked done (their code was already on master).
+- Review: no blocking findings. Minor, left as is: no unit test for `checkDraft().place` (labelled and unlabelled zone); the stats page is long on a phone (unchanged content). The known flaky "Outro, Adubar" kg test (P4e) blocked the hook several times.
+- Browser check: e2e 25 of 25 passed, including the new `screens.e2e.ts`. Screenshots in `frontend/e2e-results/`: screens-tasks, screens-plot, screens-stats, screens-species, screens-species-form, screens-field, screens-more, screens-draw-menu, walkthrough-04-draw-menu, walkthrough-07-zone-outline, walkthrough-07b-zone-details.
+- Follow-ups: P4e still open.

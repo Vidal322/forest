@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import type { Activity } from '../api/activities'
@@ -86,7 +86,11 @@ describe('TasksPage', () => {
     renderApp('/tasks')
     expect(await screen.findByRole('heading', { name: /Atrasadas/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Sem prazo/ })).toBeInTheDocument()
-    expect(screen.getByText(/^Z1 Clareira, Plot 1, atrasada desde \d+ [a-z]{3}$/)).toBeInTheDocument()
+    const meta = [...document.querySelectorAll<HTMLElement>('.task__meta')].find((m) => /atrasada/.test(m.textContent ?? ''))!
+    expect(meta).toHaveTextContent(/^Z1 Clareira, Plot 1, atrasada desde \d+ [a-z]{3}$/)
+    // place names in Alegreya italic
+    expect(within(meta).getByText('Clareira')).toHaveClass('place')
+    expect(within(meta).getByText('Plot 1')).toHaveClass('place')
   })
 
   it('ticks a task done in one tap, from its current version', async () => {
@@ -291,7 +295,7 @@ describe('TasksPage', () => {
       taskApi([base, later], 0, true)
       renderApp('/tasks')
       await userEvent.click(await chip(/Plot 2 \(0\)/))
-      expect(screen.getByText('Nada por fazer em Plot 2.')).toBeInTheDocument()
+      expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Nada por fazer em Plot 2.')).toBeInTheDocument()
       expect(screen.getByText('2 tarefas por fazer noutras parcelas.')).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Mostrar todas as parcelas' }))
       expect(screen.getByRole('button', { name: /Todas as parcelas/ })).toHaveAttribute('aria-pressed', 'true')

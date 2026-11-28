@@ -32,7 +32,7 @@ test('the species page shows where each species is used', async ({ page, request
 
   await page.goto('/species')
   const suber = page.getByRole('button', { name: 'Editar Quercus suber' })
-  await expect(suber).toContainText('2 zonas · 12 árvores vivas · semeada a 28 jun 2025')
+  await expect(suber).toContainText('2 zonas, 12 árvores vivas, semeada a 28 jun 2025')
   await expect(page.getByRole('button', { name: 'Editar Arbutus unedo' })).toContainText('Ainda não foi usada')
   await shot(page, 'species-usage')
 })

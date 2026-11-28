@@ -1,22 +1,21 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ACTIVITY, activities as activitiesApi, UNIT_LABEL, usePlotHistory, zonesPhrase, type Activity } from '../api/activities'
+import { ACTIVITY, activities as activitiesApi, usePlotHistory, type Activity } from '../api/activities'
 import { friendlyError } from '../api/errors'
-import { formatHa, plots as plotsApi, zoneName, zoneTitle, zones as zonesApi, type Zone } from '../api/plots'
+import { formatHa, plots as plotsApi, zoneName, zones as zonesApi, type Zone } from '../api/plots'
 import { isOpen, resolvedLink, taskPlotId, tasks as tasksApi, type Task } from '../api/tasks'
 import { Flash } from '../components/Flash'
 import { StatusBadge } from '../components/StatusBadge'
 import { ZoneCode } from '../components/ZoneCode'
 import { TaskForm } from '../components/TaskForm'
-import { TaskRow, ToastLine } from '../components/TaskRow'
+import { TaskPlace, TaskRow, ToastLine } from '../components/TaskRow'
 import { taskCount } from '../domain/attention'
-import { formatDay, relativeDay } from '../domain/dates'
-import { formatNumber } from '../domain/numbers'
+import { formatDay } from '../domain/dates'
+import { amount } from '../domain/historyWords'
 import { byNeed, NEED_ORDER_HINT, STATUS_LABEL, zoneStatus } from '../domain/zoneStatus'
 import { useFieldToday } from '../hooks/useFieldToday'
 import { useFlash } from '../hooks/useFlash'
 import { useTaskToggle, type Toast } from '../hooks/useTaskToggle'
-import { STATUS_COLOR } from '../map/colors'
 import { Icon } from '../components/Icon'
 
 /** How many log entries the page shows at first, and how many more each tap adds. */
@@ -92,25 +91,30 @@ export function PlotPage() {
   // zone tasks count under their plot; a task ticked here keeps its place until the page is left
   const plotTasks = (tasks.data ?? []).filter((t) => taskPlotId(t, allZones) === plot.id && (isOpen(t) || pinned.has(t.id)))
   const zoneById = new Map(own.map((z) => [z.id, z]))
-  const place = (t: Task) => (t.zone_id ? (zoneById.get(t.zone_id) ? zoneTitle(zoneById.get(t.zone_id)!) : 'Uma zona apagada') : 'Parcela inteira')
+  // on the plot's own page the plot goes without saying: the zone, or "Parcela inteira"
+  const place = (t: Task) => (t.zone_id ? <TaskPlace task={t} plots={[]} zones={own} /> : 'Parcela inteira')
 
   return (
     <div className="page">
       <p className="crumbs">
         <Link className="link-tap" to="/"><Icon name="back" size={18} /> Mapa</Link>
       </p>
-      <h1>{plot.name}</h1>
-      <p className="muted">
-        {plot.area_ha !== null ? formatHa(plot.area_ha) : 'Área ainda por medir'}
-        {plot.declared_area_ha !== null && ` · ${formatHa(plot.declared_area_ha)} no mapa antigo`}
-        {` · ${own.length === 1 ? '1 zona' : `${own.length} zonas`}`}
+      <h1 className="place page-place">{plot.name}</h1>
+      <p className="page-subtitle">
+        {[
+          plot.area_ha !== null ? formatHa(plot.area_ha) : 'Área ainda por medir',
+          plot.declared_area_ha !== null ? `${formatHa(plot.declared_area_ha)} no mapa antigo` : null,
+          own.length === 1 ? '1 zona' : `${own.length} zonas`,
+        ]
+          .filter(Boolean)
+          .join(', ')}
       </p>
-      {plot.notes && <p className="muted">{plot.notes}</p>}
-      <div className="row">
-        <Link className="btn" to={`/stats#plot-${plot.id}`}>
-          <Icon name="stats" /> Estatísticas de {plot.name}
+      {plot.notes && <p className="page-notes">{plot.notes}</p>}
+      <p>
+        <Link className="link-tap" to={`/stats#plot-${plot.id}`}>
+          <Icon name="stats" /> Estatísticas desta parcela
         </Link>
-      </div>
+      </p>
       <Flash flash={flash} />
       <ToastLine
         toast={toast}
@@ -129,7 +133,7 @@ export function PlotPage() {
             {friendlyError(zones.error)}
           </p>
         )}
-        {zones.isPending && <p className="muted">Loading…</p>}
+        {zones.isPending && <p className="muted">A carregar…</p>}
         {zones.data && own.length === 0 && (
           <p className="muted">
             Ainda não há zonas nesta parcela. <Link to="/">Desenha-as no mapa.</Link>
@@ -145,11 +149,11 @@ export function PlotPage() {
                   <li key={z.id}>
                     <Link className="zone-list__item" to={`/zones/${z.id}`}>
                       <span>
-                        <ZoneCode zone={z} /> {zoneName(z)}
+                        <ZoneCode zone={z} /> <span className="place">{zoneName(z)}</span>
                         {z.open_task_count > 0 && (
-                          <span className="zone-list__meta">
-                            {' '}
-                            · {taskCount(z.open_task_count)}
+                          <span className="zone-list__meta zone-list__tasks">
+                            <span className="visually-hidden">, </span>
+                            {taskCount(z.open_task_count)}
                           </span>
                         )}
                       </span>
@@ -164,12 +168,11 @@ export function PlotPage() {
       </section>
 
       <section aria-labelledby="plot-tasks">
-        <div className="row section-head">
+        <div className="section-head page-head">
           <h2 id="plot-tasks">Tarefas</h2>
-          <span className="spacer" />
           {editing === null && (
-            <button id="plot-add-task" type="button" className="btn btn-small" onClick={() => open({}, 'plot-add-task')}>
-              <Icon name="add" /> Acrescentar tarefa
+            <button id="plot-add-task" type="button" className="btn-link" onClick={() => open({}, 'plot-add-task')}>
+              Acrescentar tarefa
             </button>
           )}
         </div>
@@ -223,7 +226,7 @@ export function PlotPage() {
           <p className="muted">Ainda não registaste nada nesta parcela.</p>
         )}
         {recent.length > 0 && (
-          <ol className="timeline">
+          <ol className="history">
             {recent.slice(0, shown).map((a) => (
               <RecentEntry key={a.id} a={a} zoneById={zoneById} today={today} />
             ))}
@@ -239,35 +242,30 @@ export function PlotPage() {
   )
 }
 
-const ENTRY_COLOR: Record<Activity['type'], string> = {
-  watering: STATUS_COLOR.watered,
-  sowing: STATUS_COLOR.sown,
-  planting: STATUS_COLOR.planted,
-  fertilizing: STATUS_COLOR.path,
-  other: STATUS_COLOR.path,
-}
-
-/** One log entry, as it touched this plot: opens it in the zone's history. */
+/** One log entry, as it touched this plot, in a sentence: "Rega em Clareira e Ribeira, 150 litros". Opens it in the zone's history. */
 function RecentEntry({ a, zoneById, today }: { a: Activity; zoneById: Map<string, Zone>; today: string }) {
   const here = a.zones.filter((z) => zoneById.has(z.zone_id))
   // a total only when every zone here has a quantity in the same unit
   const unit = here[0]?.unit
   const total =
     unit && here.every((z) => z.quantity != null && z.unit === unit) ? here.reduce((s, z) => s + (z.quantity ?? 0), 0) : null
-  const day = formatDay(a.performed_on, today)
-  const rel = relativeDay(a.performed_on, today)
+  const names = here.map((z) => zoneName(zoneById.get(z.zone_id)!))
   return (
-    <li style={{ '--c': ENTRY_COLOR[a.type] } as CSSProperties}>
-      <Link className="timeline__item" to={`/zones/${here[0]!.zone_id}#entry-${a.id}`}>
-        <span className="timeline__title">
-          <Icon name={ACTIVITY[a.type].icon} /> {ACTIVITY[a.type].label}
-          {total !== null && unit && ` · ${formatNumber(total)} ${UNIT_LABEL[unit]}`}
+    <li>
+      <Link className="history__item" to={`/zones/${here[0]!.zone_id}#entry-${a.id}`}>
+        <span className="history__day">{formatDay(a.performed_on, today)}</span>
+        <span className="history__what">
+          <span className="visually-hidden">: </span>
+          {a.type === 'other' ? 'Outra atividade' : ACTIVITY[a.type].label} em{' '}
+          {names.map((n, i) => (
+            <Fragment key={i}>
+              {i > 0 && (i === names.length - 1 ? ' e ' : ', ')}
+              <i className="place">{n}</i>
+            </Fragment>
+          ))}
+          {total !== null && unit && `, ${amount(total, unit)}`}
+          {a.notes && <span className="history__notes">{a.notes}</span>}
         </span>
-        <span className="timeline__meta">
-          {day}
-          {rel !== day && ` (${rel})`} · {zonesPhrase(here.map((z) => zoneName(zoneById.get(z.zone_id)!)))}
-        </span>
-        {a.notes && <span className="timeline__notes">{a.notes}</span>}
       </Link>
     </li>
   )

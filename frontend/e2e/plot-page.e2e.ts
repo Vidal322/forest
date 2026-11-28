@@ -27,15 +27,15 @@ test('a plot’s page: reached from its label on the map and from the stats', as
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 
   const zones = page.getByRole('region', { name: 'Zonas' }).getByRole('link')
-  await expect(zones).toHaveText([/^Z1 Clareira · 1 tarefa por fazer/, /^Z2 Rochas/])
+  await expect(zones).toHaveText([/^Z1 Clareira, 1 tarefa por fazer/, /^Z2 Rochas/])
   await expect(page.getByRole('region', { name: 'Tarefas', exact: true })).toContainText('Semear clareira')
   const recent = page.getByRole('region', { name: 'Últimos registos' }).getByRole('link')
   await expect(recent).toHaveCount(1)
-  await expect(recent).toContainText('Rega · 200 litros')
+  await expect(recent).toContainText('Rega em Rochas, 200 litros')
   await shot(page, 'plot-page')
 
   // the stats open at this plot's card, whose name leads back here
-  await page.getByRole('link', { name: `Estatísticas de ${name}` }).click()
+  await page.getByRole('link', { name: 'Estatísticas desta parcela' }).click()
   const card = page.getByRole('link', { name })
   await expect(card).toBeInViewport()
   // only the page scrolled to the card: the top bar and the tabs are still where they were (the whole app used to slide up)

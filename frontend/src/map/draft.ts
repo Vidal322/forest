@@ -41,6 +41,8 @@ export interface DraftCheck {
   message: string
   /** zone: the plot that contains it */
   plotId?: string
+  /** a place name inside the message (shown in Alegreya italic) */
+  place?: string
 }
 
 /** Check a drawing like the server will, with words that say how to fix it. */
@@ -55,12 +57,12 @@ export function checkDraft(d: Draft, plots: Plot[], zones: Zone[]): DraftCheck {
     const current = d.original ? plots.find((p) => p.id === (d.original as Zone).plot_id) : undefined
     const plot = current && fits(current) ? current : plots.find(fits)
     if (!plot) return { ok: false, message: 'Mantém a zona toda dentro de uma parcela.' }
-    return { ok: true, message: `Em ${plot.name}. Arrasta os cantos para acertar, ou toca para marcar mais.`, plotId: plot.id }
+    return { ok: true, message: `Em ${plot.name}. Arrasta os cantos para acertar, ou toca para marcar mais.`, plotId: plot.id, place: plot.name }
   }
 
   const own = d.original ? zones.filter((z) => z.plot_id === d.id) : []
   const outside = own.find((z) => !ringInsideRing(openRing(z.geom.coordinates[0] ?? []), d.corners))
-  if (outside) return { ok: false, message: `${outside.label ?? 'Uma zona'} ficaria de fora. Inclui todas as zonas da parcela.` }
+  if (outside) return { ok: false, message: `${outside.label ?? 'Uma zona'} ficaria de fora. Inclui todas as zonas da parcela.`, place: outside.label ?? undefined }
   return { ok: true, message: 'Arrasta os cantos para acertar, ou toca para marcar mais.' }
 }
 

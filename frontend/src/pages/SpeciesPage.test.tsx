@@ -192,7 +192,7 @@ describe('SpeciesPage', () => {
     renderApp('/species')
     const suberItem = await screen.findByRole('button', { name: 'Editar Quercus suber' })
     await waitFor(() =>
-      expect(suberItem).toHaveAccessibleDescription('3 zonas · 1 árvore viva · semeada a 28 jun 2024 · plantada a 3 out 2024'),
+      expect(suberItem).toHaveAccessibleDescription('3 zonas, 1 árvore viva, semeada a 28 jun 2024, plantada a 3 out 2024'),
     )
     expect(screen.getByRole('button', { name: 'Editar Pinus pinea' })).toHaveAccessibleDescription('Ainda não foi usada')
   })

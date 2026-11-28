@@ -41,7 +41,7 @@ export function ShapeEditor({
     <section className="sheet sheet--compact" aria-labelledby="draw-title">
       <h2 id="draw-title">{draft.original ? `Editar o contorno da ${what}` : `Desenhar uma ${what}`}</h2>
       <p className={check.ok ? 'muted' : 'draw-hint draw-hint--bad'} aria-live="polite">
-        {check.message}
+        <WithPlace text={check.message} place={check.place} />
       </p>
       {draft.corners.length >= 3 && (
         <p className="muted small">
@@ -86,6 +86,19 @@ export function ShapeEditor({
   )
 }
 
+/** The text with the place name in it set in Alegreya italic. */
+function WithPlace({ text, place }: { text: string; place?: string }) {
+  const at = place ? text.indexOf(place) : -1
+  if (!place || at < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="place">{place}</span>
+      {text.slice(at + place.length)}
+    </>
+  )
+}
+
 /** Shared save/delete plumbing for the two details forms. */
 function useShapeWrite(
   save: Parameters<typeof useOutboxWrite>[0],
@@ -112,7 +125,7 @@ function DetailsShell({
   onDelete,
   onSubmit,
 }: {
-  title: string
+  title: ReactNode
   children: ReactNode
   error: string
   busy: boolean
@@ -220,7 +233,15 @@ function PlotDetails({
   const serverField = error instanceof ApiError ? error.field : null
   return (
     <DetailsShell
-      title={original ? `Editar ${original.name}` : 'Parcela nova'}
+      title={
+        original ? (
+          <>
+            Editar <span className="place">{original.name}</span>
+          </>
+        ) : (
+          'Parcela nova'
+        )
+      }
       error={localError || (error ? friendlyError(error) : '')}
       busy={busy}
       onBack={() => setDraft({ ...draft, step: 'shape' })}
@@ -301,7 +322,19 @@ function ZoneDetails({
   const name = original ? zoneName(original) : 'esta zona'
   return (
     <DetailsShell
-      title={original ? `Editar ${name}` : `Zona nova${plot ? ` em ${plot.name}` : ''}`}
+      title={
+        original ? (
+          <>
+            Editar <span className={original.label ? 'place' : undefined}>{name}</span>
+          </>
+        ) : plot ? (
+          <>
+            Zona nova em <span className="place">{plot.name}</span>
+          </>
+        ) : (
+          'Zona nova'
+        )
+      }
       error={localError || (error ? friendlyError(error) : '')}
       busy={busy}
       onBack={() => setDraft({ ...draft, step: 'shape' })}
