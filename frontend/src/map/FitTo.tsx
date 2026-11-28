@@ -5,34 +5,51 @@ import type { Polygon } from '../api/plots'
 import { outerRingLatLngs } from './frame'
 
 /** Room kept clear around the fitted shapes for what sits over the map (plot switcher and banner, buttons). */
-const PAD_TOP_LEFT: [number, number] = [16, 150]
-const PAD_BOTTOM_RIGHT: [number, number] = [16, 72]
+const PAD = { topLeft: [16, 150], bottomRight: [16, 72] } as const
+
+type Pad = { readonly topLeft: readonly [number, number]; readonly bottomRight: readonly [number, number] }
 
 /**
  * Fits the map to `shapes` (a plot, or every plot) each time `request` changes to a new number above 0, after the
- * map's own first fit to the whole photo. Nothing to fit (no plots yet): the map stays as it is.
+ * map's own first fit to the whole photo. Nothing to fit (no plots yet): the map stays as it is. `pad` is the room
+ * kept clear, on a phone and on a wide screen (900 px and up), when something else covers part of the map;
+ * `animate` false jumps there (under a sheet that just opened).
  */
-export function FitTo({ shapes, request }: { shapes: Polygon[]; request: number }) {
+export function FitTo({
+  shapes,
+  request,
+  pad,
+  animate = true,
+}: {
+  shapes: Polygon[]
+  request: number
+  pad?: { phone: Pad; wide: Pad }
+  animate?: boolean
+}) {
   const map = useMap()
   // the shapes at the time of the request, not on every edit
-  const latest = useRef(shapes)
+  const latest = useRef({ shapes, pad })
   useEffect(() => {
-    latest.current = shapes
+    latest.current = { shapes, pad }
   })
   useEffect(() => {
     if (request === 0) return
     // a frame later: FieldMap's fit to the whole photo (an effect of the parent, run after this one) goes first
     const id = requestAnimationFrame(() => {
-      const points = latest.current.flatMap((g) => outerRingLatLngs(g.coordinates))
+      const points = latest.current.shapes.flatMap((g) => outerRingLatLngs(g.coordinates))
+      // the map's box may just have changed (a sheet came or went)
+      map.invalidateSize({ pan: false })
       const size = map.getSize()
       if (points.length === 0 || size.x === 0 || size.y === 0) return
+      const given = latest.current.pad
+      const p = given ? (window.matchMedia?.('(min-width: 900px)').matches ? given.wide : given.phone) : PAD
       map.fitBounds(latLngBounds(points), {
-        paddingTopLeft: PAD_TOP_LEFT,
-        paddingBottomRight: PAD_BOTTOM_RIGHT,
-        animate: !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
+        paddingTopLeft: [...p.topLeft],
+        paddingBottomRight: [...p.bottomRight],
+        animate: animate && !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
       })
     })
     return () => cancelAnimationFrame(id)
-  }, [request, map])
+  }, [request, map, animate])
   return null
 }

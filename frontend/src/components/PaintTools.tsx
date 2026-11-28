@@ -5,11 +5,11 @@ import type { IconName } from './icons'
 import { Icon } from './Icon'
 import { ZoneCode } from './ZoneCode'
 
-const TOOL: Record<PaintTool, { label: string; icon: IconName; doing: string }> = {
-  watering: { label: 'Regar', icon: 'water', doing: 'A regar' },
-  planting: { label: 'Plantar', icon: 'plant', doing: 'A plantar' },
-  sowing: { label: 'Semear', icon: 'sow', doing: 'A semear' },
-  other: { label: 'Outro', icon: 'other', doing: 'Outro trabalho em' },
+const TOOL: Record<PaintTool, { label: string; icon: IconName; doing: string; where: string }> = {
+  watering: { label: 'Regar', icon: 'water', doing: 'A regar', where: 'Toca nas zonas que regaste' },
+  planting: { label: 'Plantar', icon: 'plant', doing: 'A plantar', where: 'Toca nas zonas onde plantaste' },
+  sowing: { label: 'Semear', icon: 'sow', doing: 'A semear', where: 'Toca nas zonas onde semeaste' },
+  other: { label: 'Outro', icon: 'other', doing: 'Outro trabalho em', where: 'Toca nas zonas onde trabalhaste' },
 }
 
 const zonas = (n: number) => (n === 1 ? '1 zona' : `${n} zonas`)
@@ -47,8 +47,8 @@ export function PaintBanner({ paint, onCancel, onTakeLast }: { paint: Paint; onC
     : `${zonas(n)} ${n === 1 ? 'escolhida' : 'escolhidas'}`
   const hint =
     n === 0
-      ? paint.tool === 'watering'
-        ? 'Toca nas zonas que regaste'
+      ? paint.tool
+        ? TOOL[paint.tool].where
         : 'Toca nas zonas onde trabalhaste'
       : paint.tool
         ? 'Toca noutra zona para a juntar ou na mesma para a tirar'

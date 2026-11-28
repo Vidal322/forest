@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { Browser } from 'leaflet'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Polygon, Zone } from '../api/plots'
+import type { Species } from '../api/species'
 import type { Task } from '../api/tasks'
 import { addDays, fieldToday } from '../domain/dates'
 import { fakeApi } from '../test/fakeApi'
@@ -32,7 +33,7 @@ function task(over: Partial<Task>): Task {
   }
 }
 
-function paintApi(zones: Zone[] = [testZone, alto], tasks: Task[] = []) {
+function paintApi(zones: Zone[] = [testZone, alto], tasks: Task[] = [], species: Species[] = []) {
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(800)
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600)
   return fakeApi({
@@ -40,6 +41,7 @@ function paintApi(zones: Zone[] = [testZone, alto], tasks: Task[] = []) {
     'GET /api/plots': () => ({ status: 200, body: [testPlot] }),
     'GET /api/zones': () => ({ status: 200, body: zones }),
     'GET /api/tasks': () => ({ status: 200, body: tasks }),
+    'GET /api/species': () => ({ status: 200, body: species }),
     'GET /api/activities.*': () => ({ status: 200, body: [] }),
     'PUT /api/activities/[^/]+': ({ path, body }) => ({
       status: 201,
@@ -257,17 +259,257 @@ describe('painting with the water tool', () => {
     await waitFor(() => expect(router.state.location.search).toBe(''))
     await waitFor(() => expect(blob(/^Z2 Alto/)).toHaveAttribute('aria-pressed', 'true'))
   })
+})
 
-  it('the other tools open the log page with the painted zones, until they paint too', async () => {
-    paintApi()
-    const { router } = renderApp('/')
+const sobreiro: Species = { id: '50000000-0000-4000-8000-000000000001', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: null, updated_at: 'x' }
+const castanheiro: Species = { id: '50000000-0000-4000-8000-000000000002', scientific_name: 'Castanea sativa', common_name: 'castanheiro', notes: null, updated_at: 'x' }
+
+async function paintBoth(toolName: string) {
+  await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })
+  await userEvent.click(tool(toolName))
+  fireEvent.click(blob(/^Z1 Clareira/))
+  fireEvent.click(blob(/^Z2 Alto/))
+}
+
+describe('painting with Plantar, Semear and Outro', () => {
+  it('plants: continue to the second step, trees per zone, species with counts, a warning for trees left', async () => {
+    const plant = task({ title: 'Plantar a clareira', kind: 'plant' })
+    const { calls } = paintApi([testZone, alto], [plant], [sobreiro, castanheiro])
+    renderApp('/')
+    await paintBoth('Plantar')
+    expect(await screen.findByText('A plantar 2 zonas')).toBeInTheDocument()
+    // painted green
+    expect(document.querySelector(`path.map-zone--${testZone.id}`)!.getAttribute('fill')).toBe('#3E8E3A')
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar com 2 zonas' }))
+
+    const form = await screen.findByRole('form', { name: 'Plantar em 2 zonas' })
+    await waitFor(() => expect(within(form).getByRole('heading', { name: 'Plantar em 2 zonas' })).toHaveFocus())
+    // the tools and the banner make room
+    expect(screen.queryByRole('group', { name: 'Registar o que fizeste' })).not.toBeInTheDocument()
+    expect(screen.queryByText('A plantar 2 zonas')).not.toBeInTheDocument()
+
+    // stepper and typed number
+    const plus = within(form).getByRole('button', { name: 'Mais uma árvore em Clareira' })
+    const minus = within(form).getByRole('button', { name: 'Menos uma árvore em Clareira' })
+    expect(minus).toBeDisabled()
+    await userEvent.click(plus)
+    await userEvent.click(plus)
+    await userEvent.click(plus)
+    await userEvent.click(minus)
+    expect(within(form).getByRole('textbox', { name: 'Árvores em Clareira' })).toHaveValue('2')
+    await userEvent.clear(within(form).getByRole('textbox', { name: 'Árvores em Clareira' }))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Árvores em Clareira' }), '32')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Árvores em Alto' }), '12')
+    expect(form).toHaveTextContent('44 árvores ainda sem espécie')
+
+    // the first species takes the trees left; the count can be changed
+    await userEvent.click(within(form).getByRole('button', { name: 'sobreiro' }))
+    expect(within(form).getByRole('button', { name: 'sobreiro' })).toHaveAttribute('aria-pressed', 'true')
+    const sob = within(form).getByRole('textbox', { name: 'Quantas árvores de sobreiro?' })
+    expect(sob).toHaveValue('44')
+    expect(form).toHaveTextContent('Todas as 44 árvores têm espécie')
+    await userEvent.clear(sob)
+    await userEvent.type(sob, '28')
+    expect(form).toHaveTextContent('16 árvores ainda sem espécie')
+    await userEvent.click(within(form).getByRole('button', { name: 'castanheiro' }))
+    expect(within(form).getByRole('textbox', { name: 'Quantas árvores de castanheiro?' })).toHaveValue('16')
+    await userEvent.clear(within(form).getByRole('textbox', { name: 'Quantas árvores de castanheiro?' }))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Quantas árvores de castanheiro?' }), '12')
+    expect(form).toHaveTextContent('4 árvores ainda sem espécie')
+
+    // back to the painting: the zones and what was typed are kept
+    await userEvent.click(within(form).getByRole('button', { name: 'Voltar às zonas pintadas' }))
+    expect(screen.getByText('A plantar 2 zonas')).toBeInTheDocument()
+    expect(blob(/^Z2 Alto/)).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continuar com 2 zonas' })).toHaveFocus())
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar com 2 zonas' }))
+    expect(within(form).getByRole('textbox', { name: 'Árvores em Clareira' })).toHaveValue('32')
+
+    // the plant task is ticked; saving is allowed with trees left without species
+    expect(within(form).getByRole('checkbox', { name: /Plantar a clareira/ })).toBeChecked()
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar plantação' }))
+    const toast = await screen.findByText(/^Plantação guardada em Clareira e Alto\. Tarefa feita: Plantar a clareira\./)
+    expect(screen.queryByRole('form', { name: 'Plantar em 2 zonas' })).not.toBeInTheDocument()
+    expect(tool('Plantar')).not.toHaveAttribute('aria-pressed')
+    const entry = putsTo(calls, '/api/activities')
+    expect(entry[0]!.body).toEqual({
+      type: 'planting',
+      performed_on: fieldToday(),
+      notes: null,
+      zones: [
+        { zone_id: testZone.id, quantity: 32, unit: 'trees' },
+        { zone_id: alto.id, quantity: 12, unit: 'trees' },
+      ],
+      species: [
+        { species_id: sobreiro.id, quantity: 28, unit: 'trees', notes: null },
+        { species_id: castanheiro.id, quantity: 12, unit: 'trees', notes: null },
+      ],
+      base_version: null,
+    })
+    await userEvent.click(within(toast).getByRole('button', { name: 'Anular' }))
+    expect(await screen.findByText('Plantação anulada.')).toBeInTheDocument()
+  })
+
+  it('plants with no counts at all, on another day with a note', async () => {
+    const { calls } = paintApi([testZone, alto], [], [sobreiro])
+    renderApp('/')
     await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })
-    await userEvent.click(tool('Regar'))
-    fireEvent.click(blob(/^Z1 Clareira/))
-    await screen.findByText('A regar 1 zona')
     await userEvent.click(tool('Plantar'))
-    expect(router.state.location.pathname).toBe('/log')
-    expect(router.state.location.search).toBe(`?type=planting&zone=${testZone.id}`)
-    expect(await screen.findByRole('button', { name: 'Plantação' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(blob(/^Z1 Clareira/))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continuar com 1 zona' }))
+    const form = await screen.findByRole('form', { name: 'Plantar em Clareira' })
+    await userEvent.click(within(form).getByRole('button', { name: 'sobreiro' }))
+    expect(within(form).getByRole('textbox', { name: 'Quantas árvores de sobreiro?' })).toHaveValue('')
+    await userEvent.click(within(form).getByRole('button', { name: 'Mudar o dia' }))
+    const yesterday = addDays(fieldToday(), -1)
+    fireEvent.change(within(form).getByLabelText('Dia da plantação'), { target: { value: yesterday } })
+    await userEvent.click(within(form).getByRole('button', { name: 'Acrescentar uma nota' }))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Nota' }), 'Com tubos')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar plantação' }))
+    expect(await screen.findByText(/^Plantação guardada em Clareira, ontem\./)).toBeInTheDocument()
+    expect(putsTo(calls, '/api/activities')[0]!.body).toEqual({
+      type: 'planting',
+      performed_on: yesterday,
+      notes: 'Com tubos',
+      zones: [{ zone_id: testZone.id, quantity: null, unit: null }],
+      species: [{ species_id: sobreiro.id, quantity: null, unit: null, notes: null }],
+      base_version: null,
+    })
+  })
+
+  it('sows: covas by default or sementes, the seed mix with optional counts and no sum check', async () => {
+    const { calls } = paintApi([testZone, alto], [], [sobreiro, castanheiro])
+    renderApp('/')
+    await paintBoth('Semear')
+    expect(await screen.findByText('A semear 2 zonas')).toBeInTheDocument()
+    expect(document.querySelector(`path.map-zone--${testZone.id}`)!.getAttribute('fill')).toBe('#F2D14A')
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar com 2 zonas' }))
+    const form = await screen.findByRole('form', { name: 'Semear em 2 zonas' })
+    expect(within(form).getByRole('radio', { name: 'covas' })).toBeChecked()
+    expect(within(form).getByRole('group', { name: 'Quantas covas?' })).toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('button', { name: 'Mais uma cova em Clareira' }))
+    expect(within(form).getByRole('textbox', { name: 'Covas em Clareira' })).toHaveValue('1')
+    await userEvent.click(within(form).getByRole('radio', { name: 'sementes' }))
+    expect(within(form).getByRole('group', { name: 'Quantas sementes?' })).toBeInTheDocument()
+    await userEvent.clear(within(form).getByRole('textbox', { name: 'Sementes em Clareira' }))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Sementes em Clareira' }), '300')
+    await userEvent.click(within(form).getByRole('button', { name: 'sobreiro' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'castanheiro' }))
+    expect(within(form).getByRole('textbox', { name: 'Quantas sementes de sobreiro?' })).toHaveValue('')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Quantas sementes de sobreiro?' }), '50')
+    expect(form).not.toHaveTextContent(/sem espécie/)
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar sementeira' }))
+    expect(await screen.findByText(/^Sementeira guardada em Clareira e Alto\./)).toBeInTheDocument()
+    expect(putsTo(calls, '/api/activities')[0]!.body).toEqual({
+      type: 'sowing',
+      performed_on: fieldToday(),
+      notes: null,
+      zones: [
+        { zone_id: testZone.id, quantity: 300, unit: 'seeds' },
+        { zone_id: alto.id, quantity: null, unit: null },
+      ],
+      species: [
+        { species_id: sobreiro.id, quantity: 50, unit: 'seeds', notes: null },
+        { species_id: castanheiro.id, quantity: null, unit: null, notes: null },
+      ],
+      base_version: null,
+    })
+  })
+
+  it('sows in covas, and refuses a count that is not a whole number', async () => {
+    const { calls } = paintApi()
+    renderApp('/')
+    await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })
+    await userEvent.click(tool('Semear'))
+    fireEvent.click(blob(/^Z1 Clareira/))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continuar com 1 zona' }))
+    const form = await screen.findByRole('form', { name: 'Semear em Clareira' })
+    expect(form).toHaveTextContent('Ainda não há espécies.')
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Covas em Clareira' }), '2,5')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar sementeira' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent('As covas são números inteiros a partir de 1, como 30.')
+    expect(putsTo(calls, '/api/activities')).toEqual([])
+    await userEvent.clear(within(form).getByRole('textbox', { name: 'Covas em Clareira' }))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Covas em Clareira' }), '120')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar sementeira' }))
+    await screen.findByText(/^Sementeira guardada em Clareira\./)
+    expect(putsTo(calls, '/api/activities')[0]!.body).toMatchObject({
+      type: 'sowing',
+      zones: [{ zone_id: testZone.id, quantity: 120, unit: 'holes' }],
+      species: [],
+    })
+  })
+
+  it('Outro, Adubar: optional kg per zone, closes the fertilise task', async () => {
+    const feed = task({ title: 'Adubar a clareira', kind: 'fertilize' })
+    const water = task({ id: '40000000-0000-4000-8000-000000000003', title: 'Regar a clareira', kind: 'water' })
+    const { calls } = paintApi([testZone, alto], [feed, water])
+    renderApp('/')
+    await paintBoth('Outro')
+    expect(await screen.findByText('Outro trabalho em 2 zonas')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Adubar' }))
+    expect(screen.getByRole('button', { name: 'Adubar' })).toHaveAttribute('aria-pressed', 'true')
+    const form = screen.getByRole('form', { name: 'Guardar a adubação' })
+    expect(within(form).getByRole('checkbox', { name: /Adubar a clareira/ })).toBeChecked()
+    expect(within(form).getByRole('checkbox', { name: /Regar a clareira/ })).not.toBeChecked()
+    await userEvent.click(within(form).getByRole('button', { name: 'Acrescentar kg' }))
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Z2 Alto, kg' }), '5')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar adubação' }))
+    const toast = await screen.findByText(/^Adubação guardada em Clareira e Alto\. Tarefa feita: Adubar a clareira\./)
+    const fertBody = putsTo(calls, '/api/activities')[0]!.body as { zones: { zone_id: string }[] }
+    fertBody.zones.sort((x, y) => (x.zone_id === testZone.id ? -1 : y.zone_id === testZone.id ? 1 : 0))
+    expect(fertBody).toEqual({
+      type: 'fertilizing',
+      performed_on: fieldToday(),
+      notes: null,
+      zones: [
+        { zone_id: testZone.id, quantity: null, unit: null },
+        { zone_id: alto.id, quantity: 5, unit: 'kg' },
+      ],
+      species: [],
+      base_version: null,
+    })
+    await userEvent.click(within(toast).getByRole('button', { name: 'Anular' }))
+    expect(await screen.findByText('Adubação anulada.')).toBeInTheDocument()
+  })
+
+  it('Outro, Outra atividade: the note says what was done and is needed', async () => {
+    const { calls } = paintApi()
+    renderApp('/')
+    await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })
+    await userEvent.click(tool('Outro'))
+    fireEvent.click(blob(/^Z1 Clareira/))
+    await userEvent.click(await screen.findByRole('button', { name: 'Outra atividade' }))
+    const form = screen.getByRole('form', { name: 'Guardar a atividade' })
+    expect(within(form).queryByRole('button', { name: /Acrescentar kg|Acrescentar litros/ })).not.toBeInTheDocument()
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar atividade' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent('Escreve na nota o que fizeste.')
+    const note = within(form).getByRole('textbox', { name: 'Nota: o que fizeste?' })
+    expect(note).toHaveFocus()
+    expect(putsTo(calls, '/api/activities')).toEqual([])
+    await userEvent.type(note, 'Cortei as silvas')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar atividade' }))
+    expect(await screen.findByText(/^Atividade guardada em Clareira\./)).toBeInTheDocument()
+    expect(putsTo(calls, '/api/activities')[0]!.body).toEqual({
+      type: 'other',
+      performed_on: fieldToday(),
+      notes: 'Cortei as silvas',
+      zones: [{ zone_id: testZone.id, quantity: null, unit: null }],
+      species: [],
+      base_version: null,
+    })
+  })
+
+  it('switching tools keeps the painted zones', async () => {
+    paintApi()
+    renderApp('/')
+    await paintBoth('Regar')
+    expect(await screen.findByText('A regar 2 zonas')).toBeInTheDocument()
+    await userEvent.click(tool('Semear'))
+    expect(screen.getByText('A semear 2 zonas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continuar com 2 zonas' })).toBeInTheDocument()
+    await userEvent.click(tool('Outro'))
+    expect(screen.getByText('Outro trabalho em 2 zonas')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'O que fizeste?' })).toBeInTheDocument()
   })
 })

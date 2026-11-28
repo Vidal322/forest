@@ -30,8 +30,20 @@ import { PlotSwitcher } from '../components/PlotSwitcher'
 import { parsePlotChoice, type PlotChoice } from '../map/plotChoice'
 import { chooseTool, keepZones, paintFromParams, startPaint, takeLast, toggleZone, type Paint, type PaintTool } from '../map/paint'
 import { PaintBanner, PaintTools, PaintZoneList } from '../components/PaintTools'
-import { WaterForm } from '../components/WaterForm'
+import { OtherLogForm, QuickLogForm } from '../components/QuickLogForm'
+import { PlantSowForm } from '../components/PlantSowForm'
 import { useLogEntry } from '../hooks/useLogEntry'
+
+/** While painting with no zone yet: where to tap. */
+const HINT: Record<PaintTool, string> = {
+  watering: 'Toca no mapa nas zonas que regaste, ou escolhe-as da lista.',
+  planting: 'Toca no mapa nas zonas onde plantaste, ou escolhe-as da lista.',
+  sowing: 'Toca no mapa nas zonas onde semeaste, ou escolhe-as da lista.',
+  other: 'Toca no mapa nas zonas onde trabalhaste, ou escolhe-as da lista.',
+}
+
+/** The second step covers most of the map: its strip on top (or, on a wide screen, the right of the side sheet). */
+const STEP_PAD = { phone: { topLeft: [16, 16], bottomRight: [16, 40] }, wide: { topLeft: [436, 24], bottomRight: [24, 24] } } as const
 
 /** The legend, in a sheet over the bottom of the map like a zone's: room to read it, the map still in sight. */
 function LegendSheet({ onClose }: { onClose: () => void }) {
@@ -84,10 +96,15 @@ export function MapPage() {
   const returnFocus = useRef<HTMLElement | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [toast, setToast] = useState<{ text: string; n: number; undo?: () => void } | null>(null)
+  const [toast, setToast] = useState<{ text: string; n: number; undo?: { run: () => void; done: string } } | null>(null)
   // logging by painting (null: the map as usual); `paintRun` gives each painting a fresh form
   const [paint, setPaint] = useState<Paint | null>(null)
   const [paintRun, setPaintRun] = useState(0)
+  // Plantar and Semear: the second step (counts and species) over most of the map
+  const [step, setStep] = useState(false)
+  // counts the times the step opened: with the dock's height, it asks for a fit (see stepFit below)
+  const [stepOpened, setStepOpened] = useState(0)
+  const continueBtn = useRef<HTMLButtonElement>(null)
   // the tools' height, so the map's buttons sit above them
   const [dockHeight, setDockHeight] = useState<number | null>(null)
   const dockRef = useCallback((el: HTMLDivElement | null) => {
@@ -143,7 +160,10 @@ export function MapPage() {
     const t = setTimeout(() => setToast(null), toast.undo ? 8000 : 4000)
     return () => clearTimeout(t)
   }, [toast])
-  const say = useCallback((text: string, undo?: () => void) => setToast((t) => ({ text, n: (t?.n ?? 0) + 1, undo })), [])
+  const say = useCallback(
+    (text: string, undo?: { run: () => void; done: string }) => setToast((t) => ({ text, n: (t?.n ?? 0) + 1, undo })),
+    [],
+  )
 
   // ?tool=watering&paint=<id>… (the zone page, links) opens the map painting those zones
   const paintParams = params.has('tool') || params.has('paint') ? params.toString() : null
@@ -154,6 +174,7 @@ export function MapPage() {
     if (p) {
       setPaint(p)
       setPaintRun((n) => n + 1)
+      setStep(false)
       setSelectedId(null)
     }
   }
@@ -166,12 +187,15 @@ export function MapPage() {
     const kept = keepZones(paint, (id) => live.has(id))
     if (kept !== paint) setPaint(kept)
   }
+  // the second step needs zones: with none left (deleted meanwhile), back to the painting
+  if (step && (!paint || paint.zones.length === 0)) setStep(false)
 
   const saved = useCallback(
-    (r: { text: string; undo: () => void }) => {
+    (r: { text: string; undone: string; undo: () => void }) => {
       // back to the map with no tool
       setPaint(null)
-      say(r.text, r.undo)
+      setStep(false)
+      say(r.text, { run: r.undo, done: r.undone })
     },
     [say],
   )
@@ -186,17 +210,9 @@ export function MapPage() {
     if (!logEntry.busy) logEntry.clear()
     setPaint(p)
     setPaintRun((n) => n + 1)
+    setStep(false)
   }
   const pickTool = (tool: PaintTool) => {
-    if (tool !== 'watering') {
-      // until they paint too, the other tools open the log page with the zones painted so far
-      const q = new URLSearchParams()
-      if (tool !== 'other') q.set('type', tool)
-      for (const id of paint?.zones ?? []) q.append('zone', id)
-      const query = q.toString()
-      navigate(query ? `/log?${query}` : '/log')
-      return
-    }
     if (paint) setPaint(chooseTool(paint, tool))
     else startPainting(chooseTool(null, tool))
   }
@@ -281,6 +297,10 @@ export function MapPage() {
     const show: MapLayers = draft ? { plots: true, zones: true, tasks: false } : paint ? { ...layers, zones: true, tasks: false } : layers
     const zoneById = new Map((zones.data ?? []).map((z) => [z.id, z]))
     const painted = paint ? paint.zones.flatMap((id) => zoneById.get(id) ?? []) : []
+    const stepping = step && paint !== null && (paint.tool === 'planting' || paint.tool === 'sowing')
+    // the strip of map above the second step shows the painted zones: fitted when the step opens and again once the
+    // step has its height (a new number each time; 0 is no fit)
+    const stepFit = stepping ? stepOpened * 10_000 + (dockHeight ?? 0) : 0
     const paintedIds = paint ? new Set(paint.zones) : undefined
     // a zone's pin goes by its blob (the blob is placed clear of smaller zones inside it)
     const spots = show.tasks
@@ -291,9 +311,19 @@ export function MapPage() {
       : []
     const hidden = (Object.keys(layers) as (keyof MapLayers)[]).filter((k) => !layers[k]).length
     const sheetOpen = Boolean(selected) || taskAt !== null
+    const formProps = {
+      painted,
+      allZones: zones.data ?? [],
+      plots: plots.data ?? [],
+      tasks: tasks.data ?? [],
+      today,
+      busy: logEntry.busy,
+      error: logEntry.error,
+      onSave: logEntry.submit,
+    }
     return (
       <div
-        className={`fieldmap-page${paint ? ' is-painting' : ''}`}
+        className={`fieldmap-page${paint ? ' is-painting' : ''}${stepping ? ' is-stepping' : ''}`}
         style={dockHeight !== null ? ({ '--dock-h': `${dockHeight}px` } as CSSProperties) : undefined}
       >
         <h1 className="visually-hidden">Mapa do terreno</h1>
@@ -309,13 +339,15 @@ export function MapPage() {
             centreSelected={centreSelected}
             painted={paintedIds}
             paintTool={paint?.tool ?? null}
-            onSelectZone={draft ? undefined : paint ? paintZone : tapZone}
+            // on the second step the map only shows what is painted (← goes back to painting)
+            onSelectZone={draft || stepping ? undefined : paint ? paintZone : tapZone}
             onSelectPlot={draft || paint ? undefined : (p) => navigate(`/plots/${p.id}`)}
             onBackgroundClick={draft || paint ? undefined : tapBackground}
             interactive={!draft}
           />
           {spots.length > 0 && <TaskPins spots={spots} selectedKey={taskAt} onPick={pickTasks} />}
           <FitTo shapes={fitShapes} request={fitRequest} />
+          <FitTo shapes={painted.map((z) => z.geom)} request={stepFit} pad={STEP_PAD} animate={false} />
           {draft && (
             <DrawLayer
               corners={draft.corners}
@@ -387,12 +419,16 @@ export function MapPage() {
           )}
         </div>
         )}
-        {paint && !draft && (
+        {paint && !draft && !stepping && (
           <div className="map-top">
-            <PaintBanner paint={paint} onCancel={() => {
-              setPaint(null)
-              if (!logEntry.busy) logEntry.clear()
-            }} onTakeLast={() => setPaint(takeLast(paint))} />
+            <PaintBanner
+              paint={paint}
+              onCancel={() => {
+                setPaint(null)
+                if (!logEntry.busy) logEntry.clear()
+              }}
+              onTakeLast={() => setPaint(takeLast(paint))}
+            />
           </div>
         )}
         {!draft && !paint && (
@@ -439,8 +475,8 @@ export function MapPage() {
                     type="button"
                     className="map-toast__undo"
                     onClick={() => {
-                      toast.undo?.()
-                      say(toast.text.startsWith('Rega') ? 'Rega anulada.' : 'Registo anulado.')
+                      toast.undo?.run()
+                      say(toast.undo?.done ?? 'Registo anulado.')
                     }}
                   >
                     Anular
@@ -518,36 +554,53 @@ export function MapPage() {
           </button>
         )}
         {!draft && (
-          <div ref={dockRef} className={`paint-dock${paint ? ' paint-dock--painting' : ''}`}>
-            <PaintTools paint={paint} onPick={pickTool} />
+          <div ref={dockRef} className={`paint-dock${paint ? ' paint-dock--painting' : ''}${stepping ? ' paint-dock--step' : ''}`}>
+            {!stepping && <PaintTools paint={paint} onPick={pickTool} />}
             {paint && (
               <>
                 {/* the zones without aiming at the photo */}
-                <PaintZoneList
-                  // the plot the map is about first
-                  plots={[...(plots.data ?? [])].sort((a, b) => Number(b.id === chosenPlot?.id) - Number(a.id === chosenPlot?.id))}
-                  zones={zones.data ?? []}
-                  painted={paintedIds ?? new Set()}
-                  onToggle={paintZone}
-                />
-                {paint.tool === 'watering' && painted.length > 0 ? (
-                  <WaterForm
-                    key={paintRun}
-                    painted={painted}
-                    allZones={zones.data ?? []}
-                    plots={plots.data ?? []}
-                    tasks={tasks.data ?? []}
-                    today={today}
-                    busy={logEntry.busy}
-                    error={logEntry.error}
-                    onSave={logEntry.submit}
+                {!stepping && (
+                  <PaintZoneList
+                    // the plot the map is about first
+                    plots={[...(plots.data ?? [])].sort((a, b) => Number(b.id === chosenPlot?.id) - Number(a.id === chosenPlot?.id))}
+                    zones={zones.data ?? []}
+                    painted={paintedIds ?? new Set()}
+                    onToggle={paintZone}
                   />
+                )}
+                {painted.length === 0 || paint.tool === null ? (
+                  <p className="paint-dock__hint">{paint.tool ? HINT[paint.tool] : 'Escolhe o que fizeste nestas zonas.'}</p>
+                ) : paint.tool === 'watering' ? (
+                  <QuickLogForm type="watering" key={paintRun} {...formProps} />
+                ) : paint.tool === 'other' ? (
+                  <OtherLogForm key={paintRun} {...formProps} />
                 ) : (
-                  <p className="paint-dock__hint">
-                    {paint.tool === 'watering'
-                      ? 'Toca no mapa nas zonas que regaste, ou escolhe-as da lista.'
-                      : 'Escolhe o que fizeste nestas zonas.'}
-                  </p>
+                  <>
+                    {!stepping && (
+                      <button
+                        type="button"
+                        ref={continueBtn}
+                        className="btn btn-primary btn-big btn-block paint-dock__next"
+                        onClick={() => {
+                          setStep(true)
+                          setStepOpened((n) => n + 1)
+                        }}
+                      >
+                        Continuar com {painted.length === 1 ? '1 zona' : `${painted.length} zonas`}
+                      </button>
+                    )}
+                    {/* kept while painting (hidden), so going back and forth keeps what was typed */}
+                    <PlantSowForm
+                      key={`${paintRun}-${paint.tool}`}
+                      type={paint.tool}
+                      hidden={!stepping}
+                      {...formProps}
+                      onBack={() => {
+                        setStep(false)
+                        requestAnimationFrame(() => continueBtn.current?.focus())
+                      }}
+                    />
+                  </>
                 )}
               </>
             )}

@@ -696,22 +696,91 @@ table.trees th { font-size: 0.85rem; color: var(--ink-2); }
 .paint-list { max-height: 34vh; overflow-y: auto; border: 1px solid var(--divider); border-radius: var(--r-control); padding: 0 0.6rem; }
 .paint-list__plot { border: 0; padding: 0; margin: 0.4rem 0; min-width: 0; }
 .paint-list__plot legend { padding: 0; font-weight: 700; color: var(--ink-2); }
-.water-form { display: flex; flex-direction: column; gap: 6px; }
-.water-form__day { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--divider); font-size: 15px; }
-.water-form__pick { display: flex; align-items: center; gap: 0.75rem; }
-.water-form__pick label { margin: 0; }
-.water-form__pick input { min-height: 44px; width: auto; flex: 1; }
-.water-form__more { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-.water-form__litres { border: 0; padding: 0; margin: 0; min-width: 0; }
-.water-form__litres legend { padding: 0; font-size: 0.9rem; font-weight: 700; }
-.water-form__amount { display: inline-flex; align-items: center; gap: 0.4rem; }
-.water-form__amount input { width: 6rem; min-height: 44px; }
-.water-form__note label { font-size: 0.9rem; font-weight: 700; }
-.water-form__note textarea { width: 100%; }
-.water-form__task { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; font-size: 15px; font-weight: 400; line-height: 1.3; color: var(--ink-tint); }
-.water-form__task input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--pine); }
-.water-form__task b { color: var(--ink); font-weight: 500; }
-.water-form .form__error { margin: 0; }
+.log-form { display: flex; flex-direction: column; gap: 6px; }
+.log-form__day { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--divider); font-size: 15px; }
+.log-form__pick { display: flex; align-items: center; gap: 0.75rem; }
+.log-form__pick label { margin: 0; }
+.log-form__pick input { min-height: 44px; width: auto; flex: 1; }
+.log-form__more { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.log-form__amounts { border: 0; padding: 0; margin: 0; min-width: 0; }
+.log-form__amounts legend { padding: 0; font-size: 0.9rem; font-weight: 700; }
+.log-form__amount { display: inline-flex; align-items: center; gap: 0.4rem; }
+.log-form__amount input { width: 6rem; min-height: 44px; }
+.log-form__note label { font-size: 0.9rem; font-weight: 700; }
+.log-form__note textarea { width: 100%; }
+.log-form__task { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 4px 0; margin: 0; font-size: 15px; font-weight: 400; line-height: 1.3; color: var(--ink-tint); }
+.log-form__task input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--pine); }
+.log-form__task b { color: var(--ink); font-weight: 500; }
+.log-form .form__error { margin: 0; }
+/* the banner's border in the tool's colour */
+.paint-banner--planting { border-color: var(--pine); }
+.paint-banner--sowing { border-color: var(--ochre); }
+.paint-banner--other { border-color: var(--border); }
+/* two or three choices side by side (Adubar / Outra atividade, covas / sementes) */
+.log-form__kind { border: 0; padding: 0; margin: 0; min-width: 0; }
+.log-form__kind legend, .log-step__part legend { padding: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.seg__opt {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; margin: 0; cursor: pointer;
+  border: 1.5px solid var(--border); border-radius: var(--r-control); background: var(--sheet);
+  font: inherit; font-size: 15px; font-weight: 500; color: var(--ink);
+}
+.seg__opt[aria-pressed='true'], .seg__opt:has(input:checked) { background: var(--pine); border-color: var(--pine); color: #fff; font-weight: 700; }
+/* the radio itself is hidden: the whole option is the control, its focus ring drawn around it */
+.seg__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.seg__opt:has(input:focus-visible) { outline: 3px solid var(--water); outline-offset: 2px; }
+.paint-dock__next { margin-top: 4px; }
+
+/* Plantar / Semear, second step (plantar.html): the sheet covers the map but for a strip on top */
+.paint-dock--step { top: 168px; max-height: none; gap: 0; padding-top: 8px; }
+@media (min-width: 900px) {
+  .paint-dock--step { top: 12px; }
+}
+.fieldmap-page.is-stepping .leaflet-control-container, .fieldmap-page.is-stepping .fieldmap__fit { display: none; }
+.log-step { gap: 14px; flex: 1; }
+.log-step[hidden] { display: none; }
+.log-step__head { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.log-step__back {
+  width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center;
+  padding: 0; border: 0; background: none; color: var(--ink); border-radius: var(--r-control); cursor: pointer;
+}
+.log-step__head h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.log-step__head h2:focus { outline: none; }
+.log-step__head h2:focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
+.log-step__part { display: flex; flex-direction: column; gap: 4px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.log-step__part legend { margin-bottom: 4px; }
+.log-step__part .muted { margin: 0; }
+.stepper { display: flex; align-items: center; gap: 10px; min-height: 56px; border-bottom: 1px solid var(--divider); }
+.stepper__zone { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.stepper__zone .place { font-weight: 700; font-size: 19px; }
+.stepper__btn {
+  width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+  border: 1.5px solid var(--border); border-radius: var(--r-control); background: var(--sheet); color: var(--ink);
+}
+.stepper__btn:disabled { color: var(--border); cursor: default; }
+.stepper__field { flex: none; margin: 0; }
+.stepper .stepper__field input, .species-picks input.species-pick__count {
+  width: 64px; height: 44px; min-height: 44px; box-sizing: border-box; padding: 0 4px; text-align: center;
+  border: 1.5px solid var(--pine); border-radius: var(--r-control); font: inherit; font-size: 18px; font-weight: 700; color: var(--ink);
+}
+.species-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.species-pick { display: inline-flex; align-items: center; gap: 4px; }
+.species-pick__name {
+  min-height: 44px; padding: 0 12px; cursor: pointer; border: 1.5px solid var(--border); border-radius: var(--r-control);
+  background: var(--sheet); font: inherit; font-size: 15px; font-weight: 500; color: var(--ink);
+}
+.species-pick__name[aria-pressed='true'] { background: var(--pine); border-color: var(--pine); color: #fff; font-weight: 700; }
+.species-picks input.species-pick__count { width: 60px; font-size: 16px; }
+.log-step__status { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 15px; color: var(--pine); }
+.log-step__status--warn { color: var(--rust); font-weight: 700; }
+.log-step .log-form__day { padding-top: 10px; }
+.log-form__add-note { align-self: flex-start; }
+/* the save button stays in reach while the step scrolls */
+.log-step__save {
+  position: sticky; bottom: -14px; margin: auto -16px -14px; padding: 10px 16px 14px;
+  display: flex; flex-direction: column; gap: 6px; background: var(--sheet); border-top: 1px solid var(--divider);
+}
+.log-step__save .form__error { margin: 0; }
 /* the zone painted with water: its code in deep blue */
 /* (not on the orange blob of a dry zone: too little contrast there) */
 .zone-blob.is-painted--watering:not(.zone-blob--needs-water) i { color: #174d92; }

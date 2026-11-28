@@ -6,10 +6,14 @@ import { taskInput, tasks as tasksApi, type Task } from '../api/tasks'
 import { newId } from '../lib/uuid'
 import { useOutboxWrite } from './useOutboxWrite'
 
-/** What to say once the entry is saved: by the server (`saved`), or kept on the phone until there is a network. */
+/**
+ * What to say once the entry is saved: by the server (`saved`), or kept on the phone until there is a network
+ * (`queued`); and after it is undone (`undone`).
+ */
 export interface LogWords {
   saved: string
   queued: string
+  undone: string
 }
 
 /**
@@ -18,7 +22,7 @@ export interface LogWords {
  * change counts as saved), with an undo: delete the entry and reopen those tasks. Lives on the page, not in the
  * form, so the undo still works after the form is gone.
  */
-export function useLogEntry(onDone: (r: { text: string; undo: () => void }) => void) {
+export function useLogEntry(onDone: (r: { text: string; undone: string; undo: () => void }) => void) {
   const qc = useQueryClient()
   const save = activities.useSave()
   const saveTask = tasksApi.useSave()
@@ -34,7 +38,7 @@ export function useLogEntry(onDone: (r: { text: string; undo: () => void }) => v
     if (!queued || !p) return
     pending.current = null
     setPendingId(null)
-    onDone({ text: p.words.queued, undo: p.undo })
+    onDone({ text: p.words.queued, undone: p.words.undone, undo: p.undo })
   }, [queued, onDone])
 
   const { mutate: saveEntry } = save
@@ -56,7 +60,7 @@ export function useLogEntry(onDone: (r: { text: string; undo: () => void }) => v
           if (pending.current?.id !== id) return // already said when it was queued
           pending.current = null
           setPendingId(null)
-          onDone({ text: words.saved, undo })
+          onDone({ text: words.saved, undone: words.undone, undo })
         },
         onError: () => {
           // refused while the form is open: the form says so; the task writes that depended on this entry fail
