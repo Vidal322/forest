@@ -28,9 +28,10 @@ test('the zone page: its photo, state, tasks, trees as symbols and history in se
     performed_on: daysAgo(45),
     notes: null,
     zones: [{ zone_id: zone, quantity: 30, unit: 'trees' }],
+    // listed castanheiro first: the sentence still follows the legend (sobreiro was added first)
     species: [
-      { species_id: sobreiro, quantity: 20, unit: 'trees', notes: null },
       { species_id: castanheiro, quantity: 10, unit: 'trees', notes: null },
+      { species_id: sobreiro, quantity: 20, unit: 'trees', notes: null },
     ],
   })
   for (const [i, ago] of [40, 35, 30, 25, 20].entries()) {
@@ -77,8 +78,8 @@ test('the zone page: its photo, state, tasks, trees as symbols and history in se
   await shot(page, 'zone-page')
   await page.getByRole('button', { name: 'Ver tudo (6)' }).click()
   await expect(entries).toHaveCount(6)
-  // (the species in the order the server keeps them)
-  await expect(entries.last()).toContainText(/30 árvores plantadas: (sobreiro \(20\) e castanheiro \(10\)|castanheiro \(10\) e sobreiro \(20\))/)
+  // the species in the tree legend's order, whatever order the planting listed them in
+  await expect(entries.last()).toContainText('30 árvores plantadas: sobreiro (20) e castanheiro (10)')
   // only <main> scrolls: a tall window shows the whole page in one picture
   const size = page.viewportSize()!
   await page.setViewportSize({ width: size.width, height: 1900 })

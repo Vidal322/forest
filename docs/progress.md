@@ -486,3 +486,9 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
 - Review: one minor finding, no change needed (the fix differs from the two options in the acceptance text but meets its intent). Author: 15 of 15 runs passed (1 in 8 failed before); reviewer: 8 of 8.
 - Browser check: not needed (test only).
 - Follow-ups: none.
+
+## 2026-11-28 · P5a Species order in history sentences — merged
+- Change: in a planting sentence the species follow the tree legend order (oldest species first, deleted ones last), e.g. "30 árvores plantadas: sobreiro (20) e castanheiro (10)", whatever order the API returns.
+- Review: one minor finding, left as is: for species deleted since, the sentence order (history order) can differ from the legend order (rare).
+- Browser check: e2e 25 of 25 passed; zone-page asserts the exact sentence; screenshot zone-page-all.png looked right.
+- Follow-ups: none.

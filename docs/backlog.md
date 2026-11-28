@@ -471,7 +471,7 @@ Acceptance:
 - Zone notes, kind (caminho) and "Editar contorno" stay. The anti-AI checklist passes; its allow-list entries go.
 
 ### P5a · Species order in history sentences
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (historyWords.ts)
 Area: redesign, zone-page
 Acceptance:

@@ -33,6 +33,24 @@ describe('entrySentence', () => {
     expect(text({ type: 'planting', zones: [zone(here)], species: [{ ...species[0]!, quantity: 20, unit: 'trees' }] })).toBe('Plantada: sobreiro (20)')
   })
 
+  it('a planting names the species in the tree legend order, not the order they came in', () => {
+    // sobreiro was added first (rank 0), castanheiro after; the activity lists castanheiro first
+    const rank = (id: string) => ({ s1: 0, s2: 1 })[id] ?? 2
+    const a: Pick<Activity, 'type' | 'zones' | 'species'> = {
+      type: 'planting',
+      zones: [zone(here, 30, 'trees')],
+      species: [
+        { species_id: 's2', quantity: 10, unit: 'trees', notes: null },
+        { species_id: 's1', quantity: 20, unit: 'trees', notes: null },
+      ],
+    }
+    const said = entrySentence(a, here, (id) => names[id], (id) => species[id] ?? 'uma espécie apagada', rank)
+      .map((p) => p.text)
+      .join('')
+    expect(said).toBe('30 árvores plantadas: sobreiro (20) e castanheiro (10)')
+    expect(a.species[0]!.species_id).toBe('s2') // the activity itself is left as it was
+  })
+
   it('a sowing in covas or seeds, an adubação, another activity', () => {
     expect(text({ type: 'sowing', zones: [zone(here, 100, 'holes')], species: [] })).toBe('100 covas semeadas')
     expect(text({ type: 'sowing', zones: [zone(here, 1, 'seeds')], species: [] })).toBe('1 semente semeada')

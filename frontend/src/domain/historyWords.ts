@@ -31,13 +31,15 @@ function joinParts(items: Part[]): Part[] {
 /**
  * One history entry of a zone in a plain sentence: "Regada com Encosta norte, 40 litros", "30 árvores plantadas:
  * sobreiro (20) e castanheiro (10)", "100 covas semeadas com mais 4 zonas". `zoneName` gives the other zones' names
- * (undefined for a zone deleted since), `speciesName` the species' names.
+ * (undefined for a zone deleted since), `speciesName` the species' names and `speciesRank` their place in the tree legend
+ * (oldest species first), so the species come in the same order there and here.
  */
 export function entrySentence(
   a: Pick<Activity, 'type' | 'zones' | 'species'>,
   zoneId: string,
   zoneName: (id: string) => string | undefined,
   speciesName: (id: string) => string,
+  speciesRank: (id: string) => number = () => 0,
 ): Part[] {
   const mine = a.zones.find((z) => z.zone_id === zoneId)
   const qty = mine?.quantity != null && mine.unit ? { n: mine.quantity, unit: mine.unit } : null
@@ -66,7 +68,9 @@ export function entrySentence(
   if (qty && a.type !== 'planting' && a.type !== 'sowing') out.push({ text: `, ${amount(qty.n, qty.unit)}` })
 
   if (a.species.length > 0) {
-    const names = a.species.map((s) => `${speciesName(s.species_id)}${s.quantity != null ? ` (${formatNumber(s.quantity)})` : ''}`)
+    const names = [...a.species]
+      .sort((x, y) => speciesRank(x.species_id) - speciesRank(y.species_id))
+      .map((s) => `${speciesName(s.species_id)}${s.quantity != null ? ` (${formatNumber(s.quantity)})` : ''}`)
     out.push({ text: `: ${joinAnd(names)}` })
   }
   return out

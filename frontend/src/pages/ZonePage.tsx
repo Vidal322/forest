@@ -13,6 +13,7 @@ import { ZonePhoto } from '../components/ZonePhoto'
 import { ZoneTrees } from '../components/ZoneTrees'
 import { formatDay } from '../domain/dates'
 import { entrySentence, statusSentence } from '../domain/historyWords'
+import { speciesSymbols } from '../domain/treeSymbols'
 import { zoneStatus } from '../domain/zoneStatus'
 import { useFieldToday } from '../hooks/useFieldToday'
 import { useFlash } from '../hooks/useFlash'
@@ -118,6 +119,11 @@ export function ZonePage() {
   const entries = [...history.data, ...(allEntries.data ?? [])]
   const doneBy = (t: Task) => resolvedLink(t, entries, zones.data ?? [], today)
   const speciesName = new Map((species.data ?? []).map((s) => [s.id, s.common_name ?? s.scientific_name]))
+  // species in the tree legend's order (oldest first); deleted ones after them
+  const { rank: speciesRank } = speciesSymbols(
+    species.data ?? [],
+    history.data.flatMap((a) => a.species.map((s) => s.species_id)),
+  )
   const otherZone = (zid: string) => {
     const z = zones.data?.find((x) => x.id === zid)
     return z ? zoneName(z) : undefined
@@ -240,7 +246,7 @@ export function ZonePage() {
                   </li>
                 )
               }
-              const sentence = entrySentence(a, zone.id, otherZone, (sid) => speciesName.get(sid) ?? 'uma espécie apagada')
+              const sentence = entrySentence(a, zone.id, otherZone, (sid) => speciesName.get(sid) ?? 'uma espécie apagada', speciesRank)
               return (
                 <li key={a.id}>
                   <button
