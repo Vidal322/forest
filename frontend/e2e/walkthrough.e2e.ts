@@ -123,8 +123,8 @@ test('the main flows on a phone: field, plot, zone, watering, an offline plantin
   await expect(sheet).toContainText('Plantação')
   await sheet.getByRole('link', { name: 'Histórico e tarefas' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Canteiro' })).toBeVisible()
-  await expect(page.getByText(/Plantação · 12 árvores/)).toBeVisible()
-  await expect(page.getByText(/Rega · 40 litros/)).toBeVisible()
+  await expect(page.getByText(/12 árvores plantadas/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Editar: Rega,.*40 litros/ })).toBeVisible()
   await shot(page, 'walkthrough-13-synced-history')
 
   // ── 6. Add a task and close it ────────────────────────────────────────────────────────────────

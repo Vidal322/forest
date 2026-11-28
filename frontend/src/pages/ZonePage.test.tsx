@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Activity } from '../api/activities'
 import type { Task } from '../api/tasks'
-import { addDays, fieldToday } from '../domain/dates'
+import { addDays, daysBetween, fieldToday, formatDay } from '../domain/dates'
 import { fakeApi } from '../test/fakeApi'
 import { testPlot, testZone } from '../test/fixtures'
 import { renderApp } from '../test/render'
@@ -56,11 +56,57 @@ describe('ZonePage', () => {
     expect(await screen.findByRole('heading', { name: 'Clareira' })).toBeInTheDocument()
     expect(screen.getByText('Zona Z1 da parcela Plot 1, 0,23 ha')).toBeInTheDocument()
     const history = await screen.findByRole('button', { name: /Editar: .*Sementeira/ })
-    expect(history).toHaveTextContent('Sementeira · 100 covas')
-    expect(history).toHaveTextContent('há 3 dias')
-    expect(history).toHaveTextContent('com mais 1 zona')
-    expect(history).toHaveTextContent('sobreiro')
-    expect(history).toHaveTextContent('Ninhos feitos')
+    // the other zone of that sowing was deleted since
+    expect(history).toHaveTextContent(`Editar: Sementeira, ${formatDay(sowing.performed_on, today)}: 100 covas semeadas com uma zona apagada: sobreiroNinhos feitos`)
+  })
+
+  it('says the zone’s state in a sentence, on its photo crop', async () => {
+    zoneApi()
+    renderApp(`/zones/${testZone.id}`)
+    await screen.findByRole('heading', { name: 'Clareira' })
+    const days = daysBetween(testZone.last_sown_on!, today)
+    expect(screen.getByText(`Sem rega há ${days} dias.`).parentElement).toHaveTextContent(
+      `Sem rega há ${days} dias. Nesta altura do ano, rega-se de 7 em 7 dias.`,
+    )
+    expect(screen.getByRole('img', { name: 'Fotografia da zona Clareira, marcada como por regar' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Voltar ao mapa' })).toHaveAttribute('href', `/?zone=${testZone.id}`)
+    expect(screen.getByRole('link', { name: 'Editar contorno' })).toHaveAttribute('href', `/?edit=${testZone.id}`)
+    // reached from the map: its tab stays lit
+    const tabs = screen.getAllByRole('navigation', { name: 'Principal' }).at(-1)!
+    expect(within(tabs).getByRole('link', { name: 'Mapa' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tabs).getByRole('link', { name: 'Mais' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('names the other zones of an entry, and shows the first entries until "Ver tudo"', async () => {
+    const other = { ...testZone, id: '20000000-0000-4000-8000-000000000002', code: 'Z2', label: 'Encosta norte' }
+    const waterings: Activity[] = Array.from({ length: 7 }, (_, i) => ({
+      ...sowing,
+      id: `50000000-0000-4000-8000-00000000010${i}`,
+      type: 'watering',
+      performed_on: addDays(today, -i),
+      notes: null,
+      species: [],
+      zones: [
+        { zone_id: testZone.id, quantity: i === 0 ? 40 : null, unit: i === 0 ? 'litres' : null },
+        { zone_id: other.id, quantity: null, unit: null },
+      ],
+    }))
+    fakeApi({
+      'GET /api/zones': () => ({ status: 200, body: [testZone, other] }),
+      'GET /api/plots': () => ({ status: 200, body: [testPlot] }),
+      'GET /api/activities.*': () => ({ status: 200, body: waterings }),
+      'GET /api/tasks': () => ({ status: 200, body: [] }),
+      'GET /api/species': () => ({ status: 200, body: [] }),
+      'GET /api/tree-counts': () => ({ status: 200, body: [] }),
+    })
+    renderApp(`/zones/${testZone.id}`)
+    const entries = await screen.findAllByRole('button', { name: /^Editar: Rega/ })
+    expect(entries).toHaveLength(5)
+    expect(entries[0]).toHaveTextContent('Regada com Encosta norte, 40 litros')
+    expect(within(entries[1]!).getByText('Encosta norte')).toHaveClass('place')
+    await userEvent.click(screen.getByRole('button', { name: 'Ver tudo (7)' }))
+    expect(screen.getAllByRole('button', { name: /^Editar: Rega/ })).toHaveLength(7)
+    expect(screen.queryByRole('button', { name: /Ver tudo/ })).not.toBeInTheDocument()
   })
 
   it('edits an entry from its version', async () => {
@@ -98,6 +144,58 @@ describe('ZonePage', () => {
     expect(screen.getByRole('link', { name: 'Outra coisa' })).toHaveAttribute('href', `/?paint=${testZone.id}`)
   })
 
+  it('draws one symbol per tree by species, or one per 10 over 100 trees (and says so)', async () => {
+    const species = [
+      { id: 's2', scientific_name: 'Castanea sativa', common_name: 'castanheiro', notes: null, created_at: '2026-02-01T00:00:00Z', updated_at: 'x' },
+      { id: 's1', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: null, created_at: '2026-01-01T00:00:00Z', updated_at: 'x' },
+    ]
+    let trees = [
+      { zone_id: testZone.id, species_id: 's2', alive: 10, dead: 0 },
+      { zone_id: testZone.id, species_id: 's1', alive: 19, dead: 1 },
+    ]
+    fakeApi({
+      'GET /api/zones': () => ({ status: 200, body: [testZone] }),
+      'GET /api/plots': () => ({ status: 200, body: [testPlot] }),
+      'GET /api/activities.*': () => ({ status: 200, body: [] }),
+      'GET /api/tasks': () => ({ status: 200, body: [] }),
+      'GET /api/species': () => ({ status: 200, body: species }),
+      'GET /api/tree-counts': () => ({ status: 200, body: trees }),
+    })
+    const { container, queryClient } = renderApp(`/zones/${testZone.id}`)
+    expect(await screen.findByRole('heading', { name: '29 de 30 árvores vivas' })).toBeInTheDocument()
+    // the oldest species first (sobreiro), each tree a symbol, the dead one crossed out
+    expect(screen.getByText('sobreiro: 19 vivas, 1 morta; castanheiro: 10 vivas.')).toBeInTheDocument()
+    expect(container.querySelectorAll('.tree-symbols svg')).toHaveLength(30)
+    expect(within(screen.getByRole('list', { name: 'Legenda das árvores' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'sobreiro, 19',
+      'castanheiro, 10',
+      '1 morta',
+    ])
+
+    trees = [{ zone_id: testZone.id, species_id: 's1', alive: 145, dead: 20 }]
+    await queryClient.invalidateQueries({ queryKey: ['tree-counts'] })
+    expect(await screen.findByRole('heading', { name: '145 de 165 árvores vivas' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.tree-symbols svg')).toHaveLength(15 + 2)
+    expect(screen.getByRole('list', { name: 'Legenda das árvores' })).toHaveTextContent('Cada símbolo são 10 árvores')
+  })
+
+  it('a path: says it needs no water, no Regar, no trees', async () => {
+    const path = { ...testZone, kind: 'path' as const, label: 'Carreiro', needs_water: null }
+    fakeApi({
+      'GET /api/zones': () => ({ status: 200, body: [path] }),
+      'GET /api/plots': () => ({ status: 200, body: [testPlot] }),
+      'GET /api/activities.*': () => ({ status: 200, body: [] }),
+      'GET /api/tasks': () => ({ status: 200, body: [] }),
+      'GET /api/species': () => ({ status: 200, body: [] }),
+      'GET /api/tree-counts': () => ({ status: 200, body: [] }),
+    })
+    renderApp(`/zones/${path.id}`)
+    expect(await screen.findByText('É um caminho.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Regar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Outra coisa' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /árvore/i })).not.toBeInTheDocument()
+  })
+
   it('says so when the zone is gone', async () => {
     zoneApi()
     renderApp('/zones/20000000-0000-4000-8000-000000000999')
@@ -129,19 +227,24 @@ describe('ZonePage', () => {
     const api = zoneApi()
     renderApp(`/zones/${testZone.id}`)
     expect(await screen.findByText('Ainda não contaste árvores aqui.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Contar árvores/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Contar árvores' }))
     await userEvent.selectOptions(screen.getByLabelText('Acrescentar uma espécie'), 's1')
     await userEvent.click(screen.getByRole('button', { name: 'sobreiro, mais uma viva' }))
     await userEvent.click(screen.getByRole('button', { name: 'sobreiro, mais uma viva' }))
     await userEvent.click(within(screen.getByRole('form', { name: 'Contar árvores' })).getByRole('button', { name: 'Guardar' }))
-    const table = await screen.findByRole('table')
-    expect(within(table).getByRole('row', { name: /sobreiro 2 0/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2 de 2 árvores vivas' })).toBeInTheDocument()
+    expect(screen.getByText('sobreiro: 2 vivas.')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /Contar árvores/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Corrigir' }))
     await userEvent.click(screen.getByRole('button', { name: 'sobreiro, menos uma viva' }))
     await userEvent.click(screen.getByRole('button', { name: 'sobreiro, mais uma morta' }))
     await userEvent.click(within(screen.getByRole('form', { name: 'Contar árvores' })).getByRole('button', { name: 'Guardar' }))
-    expect(await screen.findByRole('row', { name: /sobreiro 1 1/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '1 de 2 árvores vivas' })).toBeInTheDocument()
+    expect(screen.getByText('sobreiro: 1 viva, 1 morta.')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Legenda das árvores' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'sobreiro, 1',
+      '1 morta',
+    ])
     const puts = api.calls.filter((c) => c.path.includes('/trees/'))
     expect(puts.map((c) => c.body)).toEqual([{ alive: 2, dead: 0 }, { alive: 1, dead: 1 }])
   })
@@ -149,7 +252,7 @@ describe('ZonePage', () => {
   it('refuses tree counts the server would refuse', async () => {
     const api = zoneApi()
     renderApp(`/zones/${testZone.id}`)
-    await userEvent.click(await screen.findByRole('button', { name: /Contar árvores/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Contar árvores' }))
     await userEvent.selectOptions(screen.getByLabelText('Acrescentar uma espécie'), 's1')
     const alive = screen.getByRole('textbox', { name: 'sobreiro, vivas' })
     await userEvent.clear(alive)
@@ -177,7 +280,7 @@ describe('ZonePage', () => {
     }
     zoneApi([sown])
     renderApp(`/zones/${testZone.id}`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Mostrar as feitas (1)' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Mostrar feitas (1)' }))
     const link = await screen.findByRole('link', { name: /Feita com o registo: .*Sementeira/ })
     await userEvent.click(link)
     const entry = await screen.findByRole('button', { name: /Editar: .*Sementeira/ })

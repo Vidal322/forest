@@ -338,8 +338,8 @@ describe('painting with the water tool', () => {
   })
 })
 
-const sobreiro: Species = { id: '50000000-0000-4000-8000-000000000001', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: null, updated_at: 'x' }
-const castanheiro: Species = { id: '50000000-0000-4000-8000-000000000002', scientific_name: 'Castanea sativa', common_name: 'castanheiro', notes: null, updated_at: 'x' }
+const sobreiro: Species = { id: '50000000-0000-4000-8000-000000000001', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: null, created_at: 'x', updated_at: 'x' }
+const castanheiro: Species = { id: '50000000-0000-4000-8000-000000000002', scientific_name: 'Castanea sativa', common_name: 'castanheiro', notes: null, created_at: 'x', updated_at: 'x' }
 
 async function paintBoth(toolName: string) {
   await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })

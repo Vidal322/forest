@@ -20,7 +20,9 @@ export function Layout() {
     main.current?.scrollTo?.(0, 0)
   }, [pathname])
   // Pages without a tab of their own (Species, …) are reached through More: keep it lit there.
-  const underMore = !tabs.some((t) => matchPath({ path: t.to, end: t.to === '/' }, pathname))
+  // A zone's page belongs to the map (zona.html): its tab stays lit there.
+  const onZone = matchPath('/zones/:id', pathname) !== null
+  const underMore = !onZone && !tabs.some((t) => matchPath({ path: t.to, end: t.to === '/' }, pathname))
   return (
     <>
       <header className="topbar">
@@ -48,13 +50,20 @@ export function Layout() {
         {restoring ? <p className="page muted">A abrir…</p> : <Outlet />}
       </main>
       <nav className="tabs" aria-label="Principal">
-        {tabs.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}>
-            <Icon name={n.icon} size={22} />
-            <span className="tabs__label">{n.label}</span>
-            <Late item={n} late={late} />
-          </NavLink>
-        ))}
+        {tabs.map((n) =>
+          n.to === '/' && onZone ? (
+            <Link key={n.to} to={n.to} className="active" aria-current="page">
+              <Icon name={n.icon} size={22} />
+              <span className="tabs__label">{n.label}</span>
+            </Link>
+          ) : (
+            <NavLink key={n.to} to={n.to} end={n.to === '/'}>
+              <Icon name={n.icon} size={22} />
+              <span className="tabs__label">{n.label}</span>
+              <Late item={n} late={late} />
+            </NavLink>
+          ),
+        )}
         {/* a plain Link: NavLink would only mark /more itself as current */}
         <Link to="/more" className={underMore ? 'active' : undefined} aria-current={underMore ? 'page' : undefined}>
           <Icon name="more" size={22} />

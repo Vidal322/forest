@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import type { Species } from '../api/species'
 import { MAX_TREES, useSetTreeCounts, useTreeCounts } from '../api/trees'
 import { formatNumber } from '../domain/numbers'
-import { Icon } from './Icon'
+import { DEAD_COLOR, MANY_TREES, SCALE, speciesSymbols, symbolCount, type TreeSymbol } from '../domain/treeSymbols'
 
 const KEY_LABEL = { alive: 'vivas', dead: 'mortas' } as const
 
@@ -11,23 +11,34 @@ const speciesName = (species: Species[], id: string) => {
   return s ? (s.common_name ?? s.scientific_name) : 'uma espécie apagada'
 }
 
-/** Trees by species in a zone (alive / dead), editable: "counting dead is enough". */
+/** Trees by species in a zone as symbols (one per tree, or per 10 over 100 trees), dead ones crossed out; "Corrigir"
+ * edits the counts ("counting dead is enough"). */
 export function ZoneTrees({ zoneId, species, onMessage }: { zoneId: string; species: Species[]; onMessage: (m: string) => void }) {
   const counts = useTreeCounts()
   const [editing, setEditing] = useState(false)
-  const rows = (counts.data ?? []).filter((c) => c.zone_id === zoneId)
+  const all = (counts.data ?? []).filter((c) => c.zone_id === zoneId)
+  const { symbol, rank } = speciesSymbols(
+    species,
+    all.map((r) => r.species_id),
+  )
+  // grouped by species, oldest species first (the order of their symbols)
+  const rows = all.filter((r) => r.alive > 0 || r.dead > 0).sort((a, b) => rank(a.species_id) - rank(b.species_id))
   const name = (id: string) => speciesName(species, id)
   const alive = rows.reduce((n, r) => n + r.alive, 0)
   const dead = rows.reduce((n, r) => n + r.dead, 0)
+  const per = alive + dead > MANY_TREES ? SCALE : 1
+  const heading = rows.length === 0 ? 'Árvores' : `${formatNumber(alive)} de ${formatNumber(alive + dead)} ${alive + dead === 1 ? 'árvore viva' : 'árvores vivas'}`
+  const said = rows
+    .map((r) => `${name(r.species_id)}: ${[r.alive > 0 ? alivePhrase(r.alive) : null, r.dead > 0 ? deadPhrase(r.dead) : null].filter(Boolean).join(', ')}`)
+    .join('; ')
 
   return (
-    <section aria-labelledby="zone-trees">
-      <div className="row section-head">
-        <h2 id="zone-trees">Árvores por espécie</h2>
-        <span className="spacer" />
+    <section aria-labelledby="zone-trees" className="zone-trees">
+      <div className="zone-page__head">
+        <h2 id="zone-trees">{heading}</h2>
         {!editing && species.length > 0 && (
-          <button type="button" className="btn btn-small" onClick={() => setEditing(true)}>
-            <Icon name="edit" /> Contar árvores
+          <button type="button" className="btn-link" onClick={() => setEditing(true)}>
+            {all.length === 0 ? 'Contar árvores' : 'Corrigir'}
           </button>
         )}
       </div>
@@ -35,7 +46,7 @@ export function ZoneTrees({ zoneId, species, onMessage }: { zoneId: string; spec
         <TreeCountsForm
           zoneId={zoneId}
           species={species}
-          rows={rows}
+          rows={all}
           onDone={(m) => {
             setEditing(false)
             onMessage(m)
@@ -45,33 +56,56 @@ export function ZoneTrees({ zoneId, species, onMessage }: { zoneId: string; spec
       ) : rows.length === 0 ? (
         <p className="muted">{species.length === 0 ? 'Para contar árvores, acrescenta primeiro as espécies.' : 'Ainda não contaste árvores aqui.'}</p>
       ) : (
-        <table className="trees">
-          <thead>
-            <tr>
-              <th scope="col">Espécie</th>
-              <th scope="col">Vivas</th>
-              <th scope="col">Mortas</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.species_id}>
-                <td>{name(r.species_id)}</td>
-                <td>{r.alive}</td>
-                <td>{r.dead}</td>
-              </tr>
-            ))}
-            {rows.length > 1 && (
-              <tr className="trees__total">
-                <td>Total</td>
-                <td>{alive}</td>
-                <td>{dead}</td>
-              </tr>
+        <>
+          <p className="visually-hidden">{said}.</p>
+          <div className="tree-symbols" aria-hidden="true">
+            {rows.flatMap((r) => [
+              ...Array.from({ length: symbolCount(r.alive, per) }, (_, i) => <TreeMark key={`${r.species_id}a${i}`} symbol={symbol(r.species_id)} />),
+              ...Array.from({ length: symbolCount(r.dead, per) }, (_, i) => <TreeMark key={`${r.species_id}d${i}`} symbol={symbol(r.species_id)} dead />),
+            ])}
+          </div>
+          <ul className="tree-legend" aria-label="Legenda das árvores">
+            {rows
+              .filter((r) => r.alive > 0)
+              .map((r) => (
+                <li key={r.species_id}>
+                  <TreeMark symbol={symbol(r.species_id)} size={12} />
+                  {name(r.species_id)}, {formatNumber(r.alive)}
+                </li>
+              ))}
+            {dead > 0 && (
+              <li>
+                <TreeMark symbol={{ shape: 'circle', color: DEAD_COLOR, filled: false }} dead cross size={12} />
+                {deadPhrase(dead)}
+              </li>
             )}
-          </tbody>
-        </table>
+            {per > 1 && <li>Cada símbolo são {SCALE} árvores</li>}
+          </ul>
+        </>
       )}
     </section>
+  )
+}
+
+const alivePhrase = (n: number) => `${formatNumber(n)} ${n === 1 ? 'viva' : 'vivas'}`
+const deadPhrase = (n: number) => `${formatNumber(n)} ${n === 1 ? 'morta' : 'mortas'}`
+
+/** One tree's symbol: the species' shape, or (dead) that shape dashed and crossed out in rust; `cross` draws the cross alone. */
+function TreeMark({ symbol, dead = false, cross = false, size = 17 }: { symbol: TreeSymbol; dead?: boolean; cross?: boolean; size?: number }) {
+  const color = dead ? DEAD_COLOR : symbol.color
+  const filled = symbol.filled && !dead
+  const ring = dead ? 1.6 : 4
+  const r = filled ? 0 : ring / 2
+  const paint = filled ? { fill: color } : { fill: 'none', stroke: color, strokeWidth: ring, strokeDasharray: dead ? '2.5 2' : undefined }
+  return (
+    <svg className="tree-mark" width={size} height={size} viewBox="0 0 17 17" aria-hidden="true">
+      {!cross && symbol.shape === 'circle' && <circle cx="8.5" cy="8.5" r={8.5 - r} {...paint} />}
+      {!cross && symbol.shape === 'square' && <rect x={0.5 + r} y={0.5 + r} width={16 - 2 * r} height={16 - 2 * r} rx="2" {...paint} />}
+      {!cross && symbol.shape === 'triangle' && (
+        <polygon points={`8.5,${0.5 + r * 1.6} ${16.5 - r * 1.4},${16.5 - r * 0.8} ${0.5 + r * 1.4},${16.5 - r * 0.8}`} strokeLinejoin="round" {...paint} />
+      )}
+      {dead && <path d="M4 4l9 9M13 4l-9 9" stroke={DEAD_COLOR} strokeWidth="1.8" />}
+    </svg>
   )
 }
 

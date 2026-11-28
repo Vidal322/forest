@@ -15,7 +15,9 @@ type Species struct {
 	ScientificName string    `json:"scientific_name"`
 	CommonName     *string   `json:"common_name"`
 	Notes          *string   `json:"notes"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	// CreatedAt orders the species as they were added (the zone page's tree symbols follow it).
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // SpeciesInput is what a client may set on a species.
@@ -39,11 +41,11 @@ func (in SpeciesInput) normalize() (SpeciesInput, error) {
 	return in, nil
 }
 
-const speciesCols = `id, scientific_name, common_name, notes, updated_at`
+const speciesCols = `id, scientific_name, common_name, notes, created_at, updated_at`
 
 func scanSpecies(row pgx.Row) (Species, error) {
 	var sp Species
-	err := row.Scan(&sp.ID, &sp.ScientificName, &sp.CommonName, &sp.Notes, &sp.UpdatedAt)
+	err := row.Scan(&sp.ID, &sp.ScientificName, &sp.CommonName, &sp.Notes, &sp.CreatedAt, &sp.UpdatedAt)
 	return sp, err
 }
 
@@ -81,7 +83,7 @@ func (s *Store) PutSpecies(ctx context.Context, id uuid.UUID, in SpeciesInput) (
 		 WHERE species.deleted_at IS NULL
 		RETURNING `+speciesCols+`, (xmax = 0) AS created`,
 		id, in.ScientificName, in.CommonName, in.Notes)
-	err = row.Scan(&sp.ID, &sp.ScientificName, &sp.CommonName, &sp.Notes, &sp.UpdatedAt, &created)
+	err = row.Scan(&sp.ID, &sp.ScientificName, &sp.CommonName, &sp.Notes, &sp.CreatedAt, &sp.UpdatedAt, &created)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return sp, false, ErrDeleted // the id exists but is a tombstone

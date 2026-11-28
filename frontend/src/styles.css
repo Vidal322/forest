@@ -441,6 +441,55 @@ a.zone-list__item { text-decoration: none; box-sizing: border-box; }
 .timeline__item.is-target { border-color: var(--pine); outline: 2px solid var(--pine); }
 .timeline__notes { font-size: 0.9rem; font-style: italic; }
 
+/* the zone page (zona.html): the zone on the photo, then a sheet over it with its state, tasks, trees and history */
+.zone-page { width: 100%; max-width: 900px; margin: 0 auto; }
+.zone-page__photo { position: relative; background: #4f5a36; }
+.zone-photo { display: block; width: 100%; height: clamp(200px, 56vw, 300px); }
+.zone-page__back {
+  position: absolute; top: 12px; left: max(12px, env(safe-area-inset-left)); width: 44px; height: 44px;
+  display: flex; align-items: center; justify-content: center; background: var(--sheet); color: var(--ink); border-radius: var(--r-button);
+}
+.zone-page__sheet {
+  position: relative; margin-top: -24px; background: var(--sheet); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  padding: 18px max(20px, env(safe-area-inset-right)) 2rem max(20px, env(safe-area-inset-left));
+  display: flex; flex-direction: column; gap: 16px;
+}
+.zone-page__sheet section { display: flex; flex-direction: column; gap: 8px; }
+.zone-page__sheet h2 { font-size: 18px; margin: 0; }
+.zone-page__sheet .page-subtitle { margin: 2px 0 0; font-size: 15px; }
+.zone-page__sheet .flash:not(:empty) { margin: 0; }
+/* an empty confirmation line takes no room (the sheet's gap) */
+.zone-page__sheet > .flash:empty { display: none; }
+h1.zone-page__name { font-size: 36px; font-weight: 700; line-height: 1.05; margin: 0; overflow-wrap: anywhere; }
+.zone-page__status { display: flex; align-items: center; gap: 14px; }
+.zone-page__status p { flex: 1; margin: 0; font-size: 18px; line-height: 1.35; }
+.btn-water { min-height: 56px; padding: 0 18px; flex: none; background: var(--water); border-color: var(--water); color: #fff; font-size: 17px; font-weight: 700; }
+.zone-page__other { align-self: flex-start; }
+.zone-page__notes { margin: 0; color: var(--ink-tint); white-space: pre-line; }
+.zone-page__head { display: flex; align-items: center; gap: 8px; }
+.zone-page__head .btn-link { margin-left: auto; text-decoration: none; font-size: 15px; }
+.zone-page__sheet section > .btn-link { align-self: flex-start; text-decoration: none; font-size: 15px; }
+.zone-page__shape { padding-top: 8px; border-top: 1px solid var(--divider); }
+
+.tree-symbols { display: flex; flex-wrap: wrap; gap: 6px; }
+.tree-mark { display: block; flex: none; }
+.tree-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--ink-tint); }
+.tree-legend li { display: inline-flex; align-items: center; gap: 6px; }
+
+.history { list-style: none; margin: 0; padding: 0; }
+.history__item {
+  width: 100%; min-height: 44px; display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: baseline;
+  padding: 7px 0; text-align: left; font: inherit; font-size: 15px; line-height: 1.3; color: inherit; cursor: pointer;
+  background: none; border: 0; border-bottom: 1px solid var(--divider); border-radius: 0;
+}
+.history li:last-child .history__item { border-bottom: 0; }
+.history__item:hover .history__what { text-decoration: underline; text-decoration-color: var(--border); }
+.history__item.is-target { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
+.history__day { color: var(--ink-2); }
+.history__what .place { font-size: 1.07em; }
+.history__notes { display: block; margin-top: 2px; font-size: 14px; color: var(--ink-2); }
+.history__edit { padding: 4px 0; }
+
 /* ---------- stats ---------- */
 .stats { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(130px, 45%), 1fr)); margin: 0.5rem 0; }
 .stat { background: #fff; border: 1px solid var(--divider); border-radius: var(--radius); padding: 0.6rem 0.7rem; display: flex; flex-direction: column; }

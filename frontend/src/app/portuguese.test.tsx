@@ -63,7 +63,7 @@ const fine: Zone = {
 }
 const bare: Zone = { ...testZone, id: '20000000-0000-4000-8000-000000000003', label: null, last_sown_on: null, needs_water: false }
 const path: Zone = { ...testZone, id: '20000000-0000-4000-8000-000000000004', label: null, kind: 'path', last_sown_on: null }
-const sobreiro: Species = { id: 's1', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: 'gosta de sol', updated_at: 'x' }
+const sobreiro: Species = { id: 's1', scientific_name: 'Quercus suber', common_name: 'sobreiro', notes: 'gosta de sol', created_at: 'x', updated_at: 'x' }
 const task = (over: Partial<Task>): Task => ({
   id: '40000000-0000-4000-8000-000000000001',
   plot_id: null,
@@ -240,10 +240,10 @@ describe('every page is in Portuguese', () => {
     api()
     renderApp(`/zones/${dry.id}`)
     await screen.findByRole('heading', { name: 'Clareira', level: 1 })
-    await screen.findByText(/sobreiro ×40/)
-    await click(/^Mostrar as feitas/)
+    await screen.findByText(/sobreiro \(40\)/)
+    await click(/^Mostrar feitas/)
     expect(englishOn('zone page')).toEqual([])
-    await click('Contar árvores')
+    await click('Corrigir')
     await click('Acrescentar tarefa')
     expect(englishOn('zone forms')).toEqual([])
     await userEvent.click(within(screen.getByRole('form', { name: 'Tarefa nova' })).getByRole('button', { name: 'Cancelar' }))
