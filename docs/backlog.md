@@ -439,7 +439,7 @@ Acceptance:
 - The e2e walkthrough logs a watering and a planting by painting, one of them offline, and still syncs.
 
 ### P4d · Map resizes cleanly after painting
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (map page)
 Area: map, log
 Acceptance:

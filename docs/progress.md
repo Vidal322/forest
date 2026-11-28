@@ -468,3 +468,9 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
   "Outro, Adubar: optional kg per zone" became new item P4e.
 - Browser check: e2e suite 22 of 22 passed; screenshot of the old-link redirect looked right on the Pixel 7.
 - Follow-ups: P4e.
+
+## 2026-11-28 · P4d Map resizes cleanly after painting — merged (squash of branch auto/P4d)
+- Change: when a painting ends (saved or cancelled) the map resizes and refits the plot without animation. On a phone the fit leaves room for the tool bar, and the fit on picking a plot follows the same rule. Undo ("Anular") reopens each task on its current version (no 409) and keeps edits made since.
+- Review: no blocking findings. Minor, left as is: a band above the photo is still visible (smaller, from the 150 px top room); every end of a painting refits, which drops a pan or zoom made while painting on wide screens; no test for the offline undo.
+- Browser check: e2e 22 of 22 passed; paint-water-saved.png read at Pixel 7 size.
+- Follow-ups: P4e (flaky kg test) still open.

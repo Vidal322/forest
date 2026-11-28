@@ -8,12 +8,14 @@ import { outerRingLatLngs } from './frame'
 const PAD = { topLeft: [16, 150], bottomRight: [16, 72] } as const
 
 type Pad = { readonly topLeft: readonly [number, number]; readonly bottomRight: readonly [number, number] }
+type Pads = { phone: Pad; wide: Pad }
 
 /**
  * Fits the map to `shapes` (a plot, or every plot) each time `request` changes to a new number above 0, after the
  * map's own first fit to the whole photo. Nothing to fit (no plots yet): the map stays as it is. `pad` is the room
- * kept clear, on a phone and on a wide screen (900 px and up), when something else covers part of the map;
- * `animate` false jumps there (under a sheet that just opened).
+ * kept clear, on a phone and on a wide screen (900 px and up), when something else covers part of the map (a
+ * function is read at fit time, after the map's box has settled); `animate` false jumps there (under a sheet that
+ * just opened).
  */
 export function FitTo({
   shapes,
@@ -23,7 +25,7 @@ export function FitTo({
 }: {
   shapes: Polygon[]
   request: number
-  pad?: { phone: Pad; wide: Pad }
+  pad?: Pads | (() => Pads)
   animate?: boolean
 }) {
   const map = useMap()
@@ -41,7 +43,8 @@ export function FitTo({
       map.invalidateSize({ pan: false })
       const size = map.getSize()
       if (points.length === 0 || size.x === 0 || size.y === 0) return
-      const given = latest.current.pad
+      const pads = latest.current.pad
+      const given = typeof pads === 'function' ? pads() : pads
       const p = given ? (window.matchMedia?.('(min-width: 900px)').matches ? given.wide : given.phone) : PAD
       map.fitBounds(latLngBounds(points), {
         paddingTopLeft: [...p.topLeft],

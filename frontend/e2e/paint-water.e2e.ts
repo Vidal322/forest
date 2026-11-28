@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Locator } from '@playwright/test'
-import { ensureField, putPlot, putZone, rect, shot } from './helpers.ts'
+import { ensureField, mapSettled, putPlot, putZone, rect, shot } from './helpers.ts'
 
 /** Logging by painting: the water tool on the map (regar.html). */
 
@@ -37,8 +37,19 @@ test('waters zones by painting them on the map, closes the water task, and undoe
 
   await page.goto('/')
   await page.getByRole('combobox', { name: 'Parcela no mapa' }).selectOption({ label: plotName })
-  await page.waitForTimeout(500) // the fit's animation
+  await mapSettled(page)
   const tools = page.getByRole('group', { name: 'Registar o que fizeste' })
+  const westArea = page.locator(`path.map-zone--${west}`)
+  // the plot is fitted clear of the tools under the map (not behind them, nor low with a band above)
+  const dockTop = async () => (await page.locator('.paint-dock').boundingBox())!.y
+  const before = (await westArea.boundingBox())!
+  // the zones (as far in from the plot's top as from its bottom) sit midway between the plot switcher's room on top
+  // and the map's buttons above the tools
+  const mapTop = (await page.locator('.leaflet-container').boundingBox())!.y
+  const above = before.y - (mapTop + 150)
+  const below = (await dockTop()) - 72 - (before.y + before.height)
+  expect(above).toBeGreaterThan(0)
+  expect(Math.abs(above - below)).toBeLessThan(12)
   await expect(tools.getByRole('button')).toHaveText(['Regar', 'Plantar', 'Semear', 'Outro'])
   for (const b of await tools.getByRole('button').all()) {
     const box = (await b.boundingBox())!
@@ -51,7 +62,6 @@ test('waters zones by painting them on the map, closes the water task, and undoe
   await expect(page.getByText('Toca nas zonas que regaste')).toBeVisible()
   const blob = (name: string) => page.getByRole('button', { name: new RegExp(`^Z\\d+ ${name}, `) })
   // tap the zones themselves (not only their blobs)
-  const westArea = page.locator(`path.map-zone--${west}`)
   const at = await centre(westArea)
   await page.mouse.click(at.x, at.y + 40)
   await expect(page.getByText('A regar 1 zona')).toBeVisible()
@@ -84,6 +94,12 @@ test('waters zones by painting them on the map, closes the water task, and undoe
   await expect(form).toBeHidden()
   await expect(blob('Faixa do poço')).toHaveAccessibleName(/regada$/)
   await expect(blob('Encosta do sol')).toHaveAccessibleName(/regada$/)
+  // the map has its height back and the plot is where it was before painting
+  await mapSettled(page)
+  const after = (await westArea.boundingBox())!
+  expect(Math.abs(after.y - before.y)).toBeLessThan(3)
+  expect(Math.abs(after.height - before.height)).toBeLessThan(3)
+  expect(after.y + after.height).toBeLessThan(await dockTop())
   await shot(page, 'paint-water-saved')
   const entries = (await (await request.get('/api/activities?limit=5000')).json()) as { id: string; zones: { zone_id: string; quantity: number | null }[] }[]
   const saved = entries.find((e) => e.zones.some((z) => z.zone_id === west))!

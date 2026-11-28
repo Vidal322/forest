@@ -19,7 +19,7 @@ export interface LogWords {
 /**
  * Saves a new log entry through the outbox, closing the ticked tasks after it (one ordered outbox, so the server
  * knows the entry first). `onDone` hears once, when the server has it or when it is queued on the phone (a queued
- * change counts as saved), with an undo: delete the entry and reopen those tasks. Lives on the page, not in the
+ * change counts as saved), with an undo: delete the entry and reopen those tasks (on their current version). Lives on the page, not in the
  * form, so the undo still works after the form is gone.
  */
 export function useLogEntry(onDone: (r: { text: string; undone: string; undo: () => void }) => void) {
@@ -47,8 +47,17 @@ export function useLogEntry(onDone: (r: { text: string; undone: string; undo: ()
   const submit = (input: ActivityInput, toClose: Task[], words: LogWords) => {
     const id = newId()
     const undo = () => {
-      // put the tasks back as they were, then remove the entry
-      for (const t of toClose) saveTaskMutate({ id: t.id, input: taskInput(t) })
+      // reopen the tasks, then remove the entry. Each from its version now (the close may have reached the server and
+      // bumped it, or the task been edited since): only the status and the link to this entry go back as they were.
+      const now = qc.getQueryData<Task[]>(tasksApi.listKey)
+      for (const t of toClose) {
+        const current = now ? now.find((x) => x.id === t.id) : t
+        if (!current) continue // deleted meanwhile: nothing to reopen
+        saveTaskMutate({
+          id: t.id,
+          input: taskInput(current, { status: t.status, resolved_by_activity_id: t.resolved_by_activity_id }),
+        })
+      }
       deleteEntry(id)
     }
     pending.current = { id, words, undo }

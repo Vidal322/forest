@@ -1,7 +1,7 @@
 import { onlineManager } from '@tanstack/react-query'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Browser } from 'leaflet'
+import { Browser, Map as LeafletMap, type LatLngBounds } from 'leaflet'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Polygon, Zone } from '../api/plots'
 import type { Species } from '../api/species'
@@ -33,7 +33,7 @@ function task(over: Partial<Task>): Task {
   }
 }
 
-function paintApi(zones: Zone[] = [testZone, alto], tasks: Task[] = [], species: Species[] = []) {
+function paintApi(zones: Zone[] = [testZone, alto], tasks: Task[] = [], species: Species[] = [], more: Parameters<typeof fakeApi>[0] = {}) {
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(800)
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600)
   return fakeApi({
@@ -52,6 +52,7 @@ function paintApi(zones: Zone[] = [testZone, alto], tasks: Task[] = [], species:
       status: 200,
       body: { ...task({}), ...(body as object), id: path.split('/').pop(), version: 2 },
     }),
+    ...more,
   })
 }
 
@@ -161,6 +162,62 @@ describe('painting with the water tool', () => {
     expect(await screen.findByText('Rega anulada.')).toBeInTheDocument()
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === `/api/activities/${entryId}`)).toBe(true))
     expect(putsTo(calls, '/api/tasks')[1]).toMatchObject({ path: `/api/tasks/${water.id}`, body: { status: 'open', resolved_by_activity_id: null } })
+  })
+
+  it('undo reopens a task from its version now, keeping what changed since', async () => {
+    const water = task({ due_on: addDays(fieldToday(), -2) })
+    // once the close is through, the server's list has the task at a later version, renamed on another phone
+    let closed = false
+    const { calls } = paintApi([testZone, alto], [water], [], {
+      'GET /api/tasks': () => ({
+        status: 200,
+        body: [closed ? { ...water, title: 'Regar bem a clareira', status: 'done', resolved_by_activity_id: 'x', version: 5 } : water],
+      }),
+      'PUT /api/tasks/[^/]+': ({ path, body }) => {
+        closed = true
+        return { status: 200, body: { ...water, ...(body as object), id: path.split('/').pop(), version: 2 } }
+      },
+    })
+    const { queryClient } = renderApp('/')
+    await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })
+    await userEvent.click(tool('Regar'))
+    fireEvent.click(blob(/^Z1 Clareira/))
+    const form = await screen.findByRole('form', { name: 'Guardar a rega' })
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar rega' }))
+    const toast = await screen.findByText(/^Rega guardada em Clareira\. Tarefa feita: Regar a clareira\./)
+    // the list after the close has come back from the server
+    await waitFor(() => expect(queryClient.getQueryData<Task[]>(['tasks'])?.[0]?.version).toBe(5))
+
+    await userEvent.click(within(toast).getByRole('button', { name: 'Anular' }))
+    await waitFor(() => expect(putsTo(calls, '/api/tasks')).toHaveLength(2))
+    expect(putsTo(calls, '/api/tasks')[1]).toMatchObject({
+      path: `/api/tasks/${water.id}`,
+      body: { status: 'open', resolved_by_activity_id: null, title: 'Regar bem a clareira', base_version: 5 },
+    })
+  })
+
+  it('refits the plot in the whole map once a painting ends', async () => {
+    paintApi()
+    // no zoom animation: it would end after the test, on a map already gone
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const fit = vi.spyOn(LeafletMap.prototype, 'fitBounds')
+    const resize = vi.spyOn(LeafletMap.prototype, 'invalidateSize')
+    renderApp('/')
+    await screen.findByRole('button', { name: 'Z1 Clareira, por regar' })
+    await userEvent.click(tool('Regar'))
+    fireEvent.click(blob(/^Z1 Clareira/))
+    expect(await screen.findByText('A regar 1 zona')).toBeInTheDocument()
+    fit.mockClear()
+    resize.mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar e voltar ao mapa sem guardar' }))
+    await waitFor(() => expect(fit).toHaveBeenCalled())
+    expect(resize).toHaveBeenCalled()
+    const bounds = fit.mock.calls.at(-1)![0] as LatLngBounds
+    expect([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]).toEqual([0, 0, 400, 400])
   })
 
   it('logs another day, never a future one', async () => {

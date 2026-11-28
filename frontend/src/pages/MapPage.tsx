@@ -45,6 +45,17 @@ const HINT: Record<PaintTool, string> = {
 /** The second step covers most of the map: its strip on top (or, on a wide screen, the right of the side sheet). */
 const STEP_PAD = { phone: { topLeft: [16, 16], bottomRight: [16, 40] }, wide: { topLeft: [436, 24], bottomRight: [24, 24] } } as const
 
+/**
+ * A plot's fit: room for the plot switcher and banner on top, the map's buttons at the bottom and, on a phone, the
+ * tools under them (`dock`, their height now: it changes as a painting ends).
+ */
+function plotPad(dock: number) {
+  return {
+    phone: { topLeft: [16, 150], bottomRight: [16, 72 + dock] },
+    wide: { topLeft: [16, 150], bottomRight: [16, 72] },
+  } as const
+}
+
 /** The legend, in a sheet over the bottom of the map like a zone's: room to read it, the map still in sight. */
 function LegendSheet({ onClose }: { onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -100,6 +111,13 @@ export function MapPage() {
   // logging by painting (null: the map as usual); `paintRun` gives each painting a fresh form
   const [paint, setPaint] = useState<Paint | null>(null)
   const [paintRun, setPaintRun] = useState(0)
+  // a painting that ends (saved, or left) gives the map back its height (a phone): the plot is fitted in it again
+  const [wasPainting, setWasPainting] = useState(false)
+  const [paintEnded, setPaintEnded] = useState(0)
+  if ((paint !== null) !== wasPainting) {
+    setWasPainting(paint !== null)
+    if (paint === null) setPaintEnded((n) => n + 1)
+  }
   // Plantar and Semear: the second step (counts and species) over most of the map
   const [step, setStep] = useState(false)
   // counts the times the step opened: with the dock's height, it asks for a fit (see stepFit below)
@@ -107,12 +125,16 @@ export function MapPage() {
   const continueBtn = useRef<HTMLButtonElement>(null)
   // the tools' height, so the map's buttons sit above them
   const [dockHeight, setDockHeight] = useState<number | null>(null)
+  const dockEl = useRef<HTMLDivElement | null>(null)
   const dockRef = useCallback((el: HTMLDivElement | null) => {
+    dockEl.current = el
     if (!el || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => setDockHeight(el.offsetHeight))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+  // read when the fit runs, after the map's box has settled
+  const fitPad = useCallback(() => plotPad(dockEl.current?.offsetHeight ?? 0), [])
   const photo = field.data ? fieldPhoto(field.data) : null
   const today = useFieldToday()
   // "show state as of": a past day whose colours the map shows (null = today)
@@ -346,7 +368,9 @@ export function MapPage() {
             interactive={!draft}
           />
           {spots.length > 0 && <TaskPins spots={spots} selectedKey={taskAt} onPick={pickTasks} />}
-          <FitTo shapes={fitShapes} request={fitRequest} />
+          <FitTo shapes={fitShapes} request={fitRequest} pad={fitPad} />
+          {/* a jump: the map has just changed its size under the confirmation */}
+          <FitTo shapes={fitShapes} request={paintEnded} pad={fitPad} animate={false} />
           <FitTo shapes={painted.map((z) => z.geom)} request={stepFit} pad={STEP_PAD} animate={false} />
           {draft && (
             <DrawLayer

@@ -73,3 +73,27 @@ export async function shot(page: Page, name: string, part?: Locator): Promise<vo
   const path = `e2e-results/${name}.png`
   await (part ? part.screenshot({ path }) : page.screenshot({ path, fullPage: true }))
 }
+
+/**
+ * Waits until the map stands still: no zoom animation and the same pan, zoom and size over two looks a few frames
+ * apart (a fit or a resize after a sheet comes or goes), so a screenshot or a measure is of where it ends up.
+ */
+export async function mapSettled(page: Page): Promise<void> {
+  const look = () =>
+    page.evaluate(() => {
+      const map = document.querySelector('.leaflet-container')
+      const pane = document.querySelector<HTMLElement>('.leaflet-map-pane')
+      const zoom = document.querySelector<HTMLElement>('.leaflet-proxy')
+      if (!map || !pane || map.classList.contains('leaflet-zoom-anim') || map.querySelector('.leaflet-zoom-animated.leaflet-zoom-anim')) return null
+      const r = map.getBoundingClientRect()
+      return `${pane.style.transform}|${zoom?.style.transform ?? ''}|${r.width}x${r.height}@${r.top}`
+    })
+  let last: string | null = null
+  for (let i = 0; i < 50; i++) {
+    const now = await look()
+    if (now !== null && now === last) return
+    last = now
+    await page.waitForTimeout(120)
+  }
+  throw new Error('the map did not settle')
+}
