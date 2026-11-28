@@ -459,3 +459,12 @@ One entry per backlog item the loop finished (or gave up on), newest at the bott
 - Review: no blocking findings. Minor: after saving, the map can be left with an empty band above the photo while it resizes (new item P4d); the confirmation covers the map buttons for 8 s (left as is); undo reopens tasks on their old version, which could 409 (in P4d).
 - Browser check: e2e 19/19 incl. the new paint-water spec; screenshots read at Pixel 7 size.
 - Follow-ups: P4d added. The separate-agent review CLAUDE.md asks for was done by the loop's reviewer.
+
+## 2026-11-28 · P4c Remove the Log tab — merged b48f6d6
+- Change: the phone tabs are now Mapa, Tarefas, Mais (the desktop top bar loses its log link too). `/log` and
+  `/log?zone=…` open the map with the water tool and those zones painted (`LogRedirect.tsx`). The old LogPage, its
+  test and its styles are gone. The walkthrough logs a watering and an offline planting by painting.
+- Review: two minor findings. The stale "Log tab stays" text in docs/backlog.md was reworded. The flaky P4b test
+  "Outro, Adubar: optional kg per zone" became new item P4e.
+- Browser check: e2e suite 22 of 22 passed; screenshot of the old-link redirect looked right on the Pixel 7.
+- Follow-ups: P4e.

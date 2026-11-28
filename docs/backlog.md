@@ -346,7 +346,7 @@ Acceptance:
   `font-display: swap`; the OFL licences stay in the packages.
 - The tokens replace the current palette; emoji in nav, buttons and the activity / task-kind icons
   (`api/activities.ts`) become inline SVG line icons.
-- Phone tabs: Mapa, Tarefas (with the late count), Mais; the Log tab stays until P4c removes it. The desktop top
+- Phone tabs: Mapa, Tarefas (with the late count), Mais; the Log tab is gone (P4c). The desktop top
   navigation keeps today's links, restyled. The sync state reads in words and hides when nothing waits.
 - Automatic checks, run by `pnpm check` or the e2e suite: a test over `src/**/*.tsx` and `styles.css` for emoji,
   `box-shadow`, `uppercase`, `linear-gradient`, " · " and arrows; `@axe-core/playwright` on every page (contrast,
@@ -429,7 +429,7 @@ Acceptance:
 - Tests for each type's payload (same as today's log produces); the anti-AI checklist passes.
 
 ### P4c · Remove the Log tab
-Status: todo
+Status: done (2026-11-28)
 Touches: frontend (routes, nav, LogPage and its tests), e2e walkthrough
 Area: redesign, log, navigation
 Acceptance:
@@ -446,6 +446,14 @@ Acceptance:
 - After saving or leaving a paint session, the map calls `invalidateSize` and refits, so the photo is not left low with an empty band above it (seen in `paint-water-saved.png`).
 - The undo of a log entry reopens its tasks on their current version (no 409 when the close reached the server first).
 - The e2e waits for the map to settle before the screenshot.
+
+### P4e · Stable zone order in the "Outro, Adubar" kg test
+Status: todo
+Touches: frontend (QuickLogForm, MapPaint.test.tsx)
+Area: tests, log
+Acceptance:
+- The test "Outro, Adubar: optional kg per zone" no longer fails about 1 run in 5 (the kg typed for Z2 Alto lands on
+  Clareira): make the order of zones in QuickLogForm stable, or the test's sort.
 
 ### P5 · Zone page
 Status: todo
